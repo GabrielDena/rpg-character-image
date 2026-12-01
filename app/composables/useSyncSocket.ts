@@ -23,8 +23,10 @@ export const useSyncSocket = () => {
             case 'tracking-card-updated':
                 store.notify('tracking-cards');
                 break;
-            default:
-                console.warn('Unknown message type:', (message as any).type);
+            default: {
+                const unknownMessage: never = message;
+                console.warn('Unknown message type:', unknownMessage);
+            }
         }
     }
 

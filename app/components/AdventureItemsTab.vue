@@ -57,7 +57,9 @@ async function fetchCategories() {
             { query: { adventureId: props.adventureId } }
         );
         categories.value = rows;
-    } catch {}
+    } catch {
+        // non-fatal
+    }
 }
 
 function openCreate() {

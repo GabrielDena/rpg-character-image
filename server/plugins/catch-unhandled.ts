@@ -1,6 +1,6 @@
 export default defineNitroPlugin(() => {
-    process.on('unhandledRejection', (reason: any, promise) => {
-        if (reason && reason.code === 'ECONNRESET') {
+    process.on('unhandledRejection', (reason: unknown) => {
+        if ((reason as NodeJS.ErrnoException | null)?.code === 'ECONNRESET') {
             console.warn('⚠️ [Node TCP] Ignored an abrupt client disconnect (ECONNRESET).');
             return;
         }
@@ -8,8 +8,8 @@ export default defineNitroPlugin(() => {
         console.error('Unhandled Rejection:', reason);
     });
 
-    process.on('uncaughtException', (err: any) => {
-        if (err && err.code === 'ECONNRESET') {
+    process.on('uncaughtException', (err: NodeJS.ErrnoException) => {
+        if (err?.code === 'ECONNRESET') {
             console.warn('⚠️ [Node TCP] Ignored an uncaught socket reset (ECONNRESET).');
             return;
         }

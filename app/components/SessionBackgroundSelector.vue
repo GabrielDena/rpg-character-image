@@ -3,7 +3,7 @@ import type { Location } from '#shared/types/models';
 import type { BackgroundWithUrl } from '~/types/background';
 const show = defineModel();
 
-const props = defineProps<{
+defineProps<{
     backgrounds: BackgroundWithUrl[];
     locations: Location[];
     selectedBackground: BackgroundWithUrl | null;

@@ -189,7 +189,7 @@ onMounted(fetchCharacters);
                             size="sm"
                             color="neutral"
                             variant="ghost"
-                            @click="editingGroupId = null"
+                            @click="void (editingGroupId = null)"
                         >
                             Cancel
                         </UButton>
@@ -214,7 +214,7 @@ onMounted(fetchCharacters);
                             color="error"
                             variant="ghost"
                             icon="i-heroicons-trash"
-                            @click="confirmDeleteId = group.id"
+                            @click="void (confirmDeleteId = group.id)"
                         />
                     </template>
                 </div>
@@ -278,7 +278,7 @@ onMounted(fetchCharacters);
                         color="neutral"
                         variant="ghost"
                         :disabled="deleting"
-                        @click="confirmDeleteId = null"
+                        @click="void (confirmDeleteId = null)"
                     >
                         Cancel
                     </UButton>
