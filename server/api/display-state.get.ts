@@ -1,4 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm';
+import type { DisplayState } from '../db/schema';
 import {
     adventures,
     backgrounds,
@@ -45,152 +46,103 @@ function reconcileSeatAssignments(
     return result;
 }
 
-export default defineEventHandler(async () => {
-    const db = useDb();
-    const rows = await db.select().from(displayState).limit(1);
-    if (!rows.length || !rows[0]!.activeAdventureId) {
-        return {
-            activeAdventureId: null,
-            adventure: null,
-            system: null,
-            activeCharacterIds: [],
-            activeCharacters: [],
-            activeItemIds: [],
-            activeItems: [],
-            selectedBackground: null,
-            galleryFitMode: (rows[0]?.galleryFitMode ?? 'cover') as 'cover' | 'contain',
-            bgFitMode: (rows[0]?.bgFitMode ?? 'cover') as 'cover' | 'contain',
-            displayMode: (rows[0]?.displayMode ?? 'scene') as 'scene' | 'table',
-            tableShape: (rows[0]?.tableShape ?? 'round') as 'round' | 'square' | 'rectangle',
-            tableSeats: rows[0]?.tableSeats ?? 4,
-            tableSideSeats: rows[0]?.tableSideSeats ?? 0,
-            seatAssignments: reconcileSeatAssignments(
-                rows[0]?.seatAssignments,
-                [],
-                rows[0]?.tableSeats ?? 4
-            ),
-            showCharacters: rows[0]?.showCharacters ?? true,
-            showItems: rows[0]?.showItems ?? false,
-            showTrackingCards: rows[0]?.showTrackingCards ?? false,
-            trackingCardsScale: rows[0]?.trackingCardsScale ?? 3,
-            hiddenCharacterIds: rows[0]?.hiddenCharacterIds ?? [],
-            hiddenTrackingCardIds: rows[0]?.hiddenTrackingCardIds ?? [],
-            trackingCards: [],
-        };
-    }
+type Db = ReturnType<typeof useDb>;
 
-    const state = rows[0]!;
+/** Display settings shared by every response shape; falls back to defaults when no row exists. */
+function settingsFields(state: DisplayState | undefined, activeIds: string[]) {
+    const tableSeats = state?.tableSeats ?? 4;
+    return {
+        galleryFitMode: (state?.galleryFitMode ?? 'cover') as 'cover' | 'contain',
+        bgFitMode: (state?.bgFitMode ?? 'cover') as 'cover' | 'contain',
+        displayMode: (state?.displayMode ?? 'scene') as 'scene' | 'table',
+        tableShape: (state?.tableShape ?? 'round') as 'round' | 'square' | 'rectangle',
+        tableSeats,
+        tableSideSeats: state?.tableSideSeats ?? 0,
+        seatAssignments: reconcileSeatAssignments(state?.seatAssignments, activeIds, tableSeats),
+        showCharacters: state?.showCharacters ?? true,
+        showItems: state?.showItems ?? false,
+        showTrackingCards: state?.showTrackingCards ?? false,
+        trackingCardsScale: state?.trackingCardsScale ?? 3,
+        useAltBackground: state?.useAltBackground ?? false,
+        hiddenCharacterIds: state?.hiddenCharacterIds ?? [],
+        hiddenTrackingCardIds: state?.hiddenTrackingCardIds ?? [],
+    };
+}
 
-    const adventureRows = await db
-        .select({ adventure: adventures, system: systems })
-        .from(adventures)
-        .innerJoin(systems, eq(adventures.systemId, systems.id))
-        .where(eq(adventures.id, state.activeAdventureId!))
-        .limit(1);
+/** Response used when no (valid) adventure is active. */
+function emptyDisplayResponse(state: DisplayState | undefined) {
+    return {
+        activeAdventureId: null,
+        adventure: null,
+        system: null,
+        activeCharacterIds: [] as string[],
+        activeCharacters: [],
+        activeItemIds: [] as string[],
+        activeItems: [],
+        selectedBackground: null,
+        ...settingsFields(state, []),
+        trackingCards: [],
+    };
+}
 
-    if (!adventureRows.length) {
-        return {
-            activeAdventureId: null,
-            adventure: null,
-            system: null,
-            activeCharacterIds: [],
-            activeCharacters: [],
-            activeItemIds: [],
-            activeItems: [],
-            selectedBackground: null,
-            galleryFitMode: (state.galleryFitMode ?? 'cover') as 'cover' | 'contain',
-            bgFitMode: (state.bgFitMode ?? 'cover') as 'cover' | 'contain',
-            displayMode: (state.displayMode ?? 'scene') as 'scene' | 'table',
-            tableShape: (state.tableShape ?? 'round') as 'round' | 'square' | 'rectangle',
-            tableSeats: state.tableSeats ?? 4,
-            tableSideSeats: state.tableSideSeats ?? 0,
-            seatAssignments: reconcileSeatAssignments(
-                state.seatAssignments,
-                [],
-                state.tableSeats ?? 4
-            ),
-            showCharacters: state.showCharacters ?? true,
-            showItems: state.showItems ?? false,
-            showTrackingCards: state.showTrackingCards ?? false,
-            trackingCardsScale: state.trackingCardsScale ?? 3,
-            useAltBackground: state.useAltBackground ?? false,
-            hiddenCharacterIds: state.hiddenCharacterIds ?? [],
-            hiddenTrackingCardIds: state.hiddenTrackingCardIds ?? [],
-            trackingCards: [],
-        };
-    }
+async function resolveActiveCharacters(db: Db, ids: string[]) {
+    if (!ids.length) return [];
 
-    const ids = state.activeCharacterIds ?? [];
-
-    const profileImages = ids.length
-        ? await db
-              .select()
-              .from(characterImages)
-              .where(
-                  and(
-                      inArray(characterImages.characterId, ids),
-                      eq(characterImages.isProfile, true)
-                  )
-              )
-        : [];
+    const [profileImages, rows] = await Promise.all([
+        db
+            .select()
+            .from(characterImages)
+            .where(and(inArray(characterImages.characterId, ids), eq(characterImages.isProfile, true))),
+        db.select().from(characters).where(inArray(characters.id, ids)),
+    ]);
 
     const profileImageByCharacterId = Object.fromEntries(
         profileImages.map((img) => [img.characterId, getPublicUrl(img.storagePath)])
     );
 
-    const activeCharacters = ids.length
-        ? (await db.select().from(characters).where(inArray(characters.id, ids)))
-              .map((c) => ({
-                  ...c,
-                  avatarUrl: c.avatarPath ? getPublicUrl(c.avatarPath) : null,
-                  profileImageUrl: profileImageByCharacterId[c.id] ?? null,
-              }))
-              .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
-        : [];
+    return rows
+        .map((c) => ({
+            ...c,
+            avatarUrl: c.avatarPath ? getPublicUrl(c.avatarPath) : null,
+            profileImageUrl: profileImageByCharacterId[c.id] ?? null,
+        }))
+        .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+}
 
-    const itemIds = state.activeItemIds ?? [];
-    const activeItems = itemIds.length
-        ? (await db.select().from(itemsTable).where(inArray(itemsTable.id, itemIds))).map(
-              (item) => ({
-                  ...item,
-                  url: item.storagePath ? getPublicUrl(item.storagePath) : null,
-              })
-          )
-        : [];
+async function resolveActiveItems(db: Db, itemIds: string[]) {
+    if (!itemIds.length) return [];
+    const rows = await db.select().from(itemsTable).where(inArray(itemsTable.id, itemIds));
+    return rows.map((item) => ({
+        ...item,
+        url: item.storagePath ? getPublicUrl(item.storagePath) : null,
+    }));
+}
 
-    const selectedBackground = state.selectedBackgroundId
-        ? (
-              await db
-                  .select()
-                  .from(backgrounds)
-                  .where(eq(backgrounds.id, state.selectedBackgroundId))
-                  .limit(1)
-          ).map((bg) => ({
-              ...bg,
-              url: getPublicUrl(bg.storagePath),
-              altUrl: bg.altStoragePath ? getPublicUrl(bg.altStoragePath) : null,
-          }))[0]
-        : null;
+async function resolveSelectedBackground(db: Db, backgroundId: string | null) {
+    if (!backgroundId) return null;
+    const [bg] = await db.select().from(backgrounds).where(eq(backgrounds.id, backgroundId)).limit(1);
+    if (!bg) return null;
+    return {
+        ...bg,
+        url: getPublicUrl(bg.storagePath),
+        altUrl: bg.altStoragePath ? getPublicUrl(bg.altStoragePath) : null,
+    };
+}
 
-    const activeTrackingCards = await db
+async function resolveTrackingCards(db: Db, adventureId: string) {
+    const cards = await db
         .select()
         .from(trackingCards)
-        .where(eq(trackingCards.adventureId, state.activeAdventureId!))
+        .where(eq(trackingCards.adventureId, adventureId))
         .orderBy(trackingCards.sortOrder, trackingCards.createdAt);
 
-    const cardCharacterIds = activeTrackingCards
-        .map((c) => c.characterId)
-        .filter((id): id is string => !!id);
-
+    const cardCharacterIds = cards.map((c) => c.characterId).filter((id): id is string => !!id);
     const cardCharacters = cardCharacterIds.length
         ? await db.select().from(characters).where(inArray(characters.id, cardCharacterIds))
         : [];
+    const cardCharacterById = Object.fromEntries(cardCharacters.map((c) => [c.id, c]));
 
-    const cardCharacterById = Object.fromEntries(
-        cardCharacters.map((c) => [c.id, c])
-    );
-
-    const enrichedTrackingCards = activeTrackingCards.map((card) => {
+    return cards.map((card) => {
         const ch = card.characterId ? (cardCharacterById[card.characterId] ?? null) : null;
         return {
             ...card,
@@ -198,34 +150,42 @@ export default defineEventHandler(async () => {
             characterAvatarUrl: ch?.avatarPath ? getPublicUrl(ch.avatarPath) : null,
         };
     });
+}
+
+export default defineEventHandler(async () => {
+    const db = useDb();
+    const [state] = await db.select().from(displayState).limit(1);
+    if (!state?.activeAdventureId) return emptyDisplayResponse(state);
+
+    const adventureId = state.activeAdventureId;
+    const [adventureRow] = await db
+        .select({ adventure: adventures, system: systems })
+        .from(adventures)
+        .innerJoin(systems, eq(adventures.systemId, systems.id))
+        .where(eq(adventures.id, adventureId))
+        .limit(1);
+    if (!adventureRow) return emptyDisplayResponse(state);
+
+    const ids = state.activeCharacterIds ?? [];
+    const itemIds = state.activeItemIds ?? [];
+
+    const [activeCharacters, activeItems, selectedBackground, enrichedTrackingCards] = await Promise.all([
+        resolveActiveCharacters(db, ids),
+        resolveActiveItems(db, itemIds),
+        resolveSelectedBackground(db, state.selectedBackgroundId),
+        resolveTrackingCards(db, adventureId),
+    ]);
 
     return {
-        activeAdventureId: state.activeAdventureId,
-        adventure: adventureRows[0]!.adventure,
-        system: adventureRows[0]!.system,
+        activeAdventureId: adventureId,
+        adventure: adventureRow.adventure,
+        system: adventureRow.system,
         activeCharacterIds: ids,
         activeCharacters,
         activeItemIds: itemIds,
         activeItems,
         selectedBackground,
-        galleryFitMode: (state.galleryFitMode ?? 'cover') as 'cover' | 'contain',
-        bgFitMode: (state.bgFitMode ?? 'cover') as 'cover' | 'contain',
-        displayMode: (state.displayMode ?? 'scene') as 'scene' | 'table',
-        tableShape: (state.tableShape ?? 'round') as 'round' | 'square' | 'rectangle',
-        tableSeats: state.tableSeats ?? 4,
-        tableSideSeats: state.tableSideSeats ?? 0,
-        seatAssignments: reconcileSeatAssignments(
-            state.seatAssignments,
-            ids,
-            state.tableSeats ?? 4
-        ),
-        showCharacters: state.showCharacters ?? true,
-        showItems: state.showItems ?? false,
-        showTrackingCards: state.showTrackingCards ?? false,
-        trackingCardsScale: state.trackingCardsScale ?? 3,
-        useAltBackground: state.useAltBackground ?? false,
-        hiddenCharacterIds: state.hiddenCharacterIds ?? [],
-        hiddenTrackingCardIds: state.hiddenTrackingCardIds ?? [],
+        ...settingsFields(state, ids),
         trackingCards: enrichedTrackingCards,
     };
 });
