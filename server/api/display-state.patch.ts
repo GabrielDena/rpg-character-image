@@ -1,91 +1,70 @@
 import type { AdventurePayload, AltBackgroundToggledPayload, DisplayTransitionPayload } from '#shared/types/sync';
-import { eq } from 'drizzle-orm';
+import { z } from 'zod';
 import { displayState, useDb } from '../db';
 
+const uuid = z.string().uuid();
+const fitMode = z.enum(['cover', 'contain']);
+
+const bodySchema = z.object({
+    activeAdventureId: uuid.nullable().optional(),
+    activeCharacterIds: z.array(uuid).optional(),
+    activeItemIds: z.array(uuid).optional(),
+    selectedBackgroundId: uuid.nullable().optional(),
+    galleryFitMode: fitMode.optional(),
+    bgFitMode: fitMode.optional(),
+    displayMode: z.enum(['scene', 'table']).optional(),
+    tableShape: z.enum(['round', 'square', 'rectangle']).optional(),
+    tableSeats: z.number().int().min(1).max(30).optional(),
+    tableSideSeats: z.number().int().min(0).max(15).optional(),
+    seatAssignments: z.array(uuid.nullable()).max(30).nullable().optional(),
+    showCharacters: z.boolean().optional(),
+    showItems: z.boolean().optional(),
+    showTrackingCards: z.boolean().optional(),
+    trackingCardsScale: z.number().int().min(1).max(5).optional(),
+    useAltBackground: z.boolean().optional(),
+    hiddenCharacterIds: z.array(uuid).optional(),
+    hiddenTrackingCardIds: z.array(uuid).optional(),
+    withTransition: z.boolean().optional(),
+    password: z.string(),
+});
+
 export default defineEventHandler(async (event) => {
-    const body = await readBody<{
-        activeAdventureId?: string | null;
-        activeCharacterIds?: string[];
-        activeItemIds?: string[];
-        selectedBackgroundId?: string | null;
-        galleryFitMode?: 'cover' | 'contain';
-        bgFitMode?: 'cover' | 'contain';
-        displayMode?: 'scene' | 'table';
-        tableShape?: 'round' | 'square' | 'rectangle';
-        tableSeats?: number;
-        tableSideSeats?: number;
-        seatAssignments?: (string | null)[] | null;
-        showCharacters?: boolean;
-        showItems?: boolean;
-        showTrackingCards?: boolean;
-        trackingCardsScale?: number;
-        useAltBackground?: boolean;
-        hiddenCharacterIds?: string[];
-        hiddenTrackingCardIds?: string[];
-        withTransition?: boolean;
-        password: string;
-    }>(event);
+    const { password, withTransition, ...fields } = parseOrThrow(bodySchema, await readBody(event));
+    requireAuth(password);
 
-    requireAuth(body?.password);
+    // Only fields the client actually sent (JSON has no `undefined`, so absent = not sent).
+    const sentFields = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
+    const sentKeys = Object.keys(sentFields);
+    const patch: Partial<typeof displayState.$inferInsert> = { ...sentFields, updatedAt: new Date() };
 
-    const db = useDb();
-    const rows = await db.select().from(displayState).limit(1);
+    // `singleton` is unique, so this is an atomic upsert on the one-row table.
+    await useDb()
+        .insert(displayState)
+        .values(patch)
+        .onConflictDoUpdate({ target: displayState.singleton, set: patch });
 
-    const patch: Partial<typeof displayState.$inferInsert> = { updatedAt: new Date() };
-    if ('activeAdventureId' in body) patch.activeAdventureId = body.activeAdventureId ?? null;
-    if ('activeCharacterIds' in body) patch.activeCharacterIds = body.activeCharacterIds ?? [];
-    if ('activeItemIds' in body) patch.activeItemIds = body.activeItemIds ?? [];
-    if ('selectedBackgroundId' in body)
-        patch.selectedBackgroundId = body.selectedBackgroundId ?? null;
-    if ('galleryFitMode' in body && body.galleryFitMode) patch.galleryFitMode = body.galleryFitMode;
-    if ('bgFitMode' in body && body.bgFitMode) patch.bgFitMode = body.bgFitMode;
-    if ('displayMode' in body && body.displayMode) patch.displayMode = body.displayMode;
-    if ('tableShape' in body && body.tableShape) patch.tableShape = body.tableShape;
-    if ('tableSeats' in body && body.tableSeats != null) patch.tableSeats = body.tableSeats;
-    if ('tableSideSeats' in body && body.tableSideSeats != null)
-        patch.tableSideSeats = body.tableSideSeats;
-    if ('seatAssignments' in body) patch.seatAssignments = body.seatAssignments ?? null;
-    if ('showCharacters' in body && body.showCharacters != null)
-        patch.showCharacters = body.showCharacters;
-    if ('showItems' in body && body.showItems != null) patch.showItems = body.showItems;
-    if ('showTrackingCards' in body && body.showTrackingCards != null)
-        patch.showTrackingCards = body.showTrackingCards;
-    if ('trackingCardsScale' in body && body.trackingCardsScale != null)
-        patch.trackingCardsScale = body.trackingCardsScale;
-    if ('useAltBackground' in body && body.useAltBackground != null)
-        patch.useAltBackground = body.useAltBackground;
-    if ('hiddenCharacterIds' in body) patch.hiddenCharacterIds = body.hiddenCharacterIds ?? [];
-    if ('hiddenTrackingCardIds' in body) patch.hiddenTrackingCardIds = body.hiddenTrackingCardIds ?? [];
+    const onlyAltBackgroundChanged = sentKeys.length === 1 && sentKeys[0] === 'useAltBackground';
 
-    if (rows.length === 0) {
-        await db.insert(displayState).values({
-            activeAdventureId: body.activeAdventureId ?? null,
-            activeCharacterIds: body.activeCharacterIds ?? [],
-        });
-    } else {
-        await db.update(displayState).set(patch).where(eq(displayState.id, rows[0]!.id));
-    }
-
-    if ('useAltBackground' in body && Object.keys(patch).length === 2) {
-        // Only useAltBackground changed — broadcast targeted payload to avoid full refetch
+    if (onlyAltBackgroundChanged) {
+        // Targeted payload avoids a full refetch on every display client
         const payload: AltBackgroundToggledPayload = {
             type: 'alt-background-toggled',
-            data: { useAltBackground: body.useAltBackground ? 'true' : 'false' },
+            data: { useAltBackground: fields.useAltBackground ? 'true' : 'false' },
         };
         broadcast(payload);
-    } else if (body.withTransition) {
+    } else if (withTransition) {
         const payload: DisplayTransitionPayload = { type: 'display-transition', data: {} };
         broadcast(payload);
     } else {
         const payload: AdventurePayload = {
             type: 'adventure-updated',
-            data: { activeAdventureId: body.activeAdventureId ?? null },
+            data: { activeAdventureId: fields.activeAdventureId ?? null },
         };
         broadcast(payload);
     }
 
     return {
-        activeAdventureId: body.activeAdventureId ?? null,
-        activeCharacterIds: body.activeCharacterIds ?? [],
+        activeAdventureId: fields.activeAdventureId ?? null,
+        activeCharacterIds: fields.activeCharacterIds ?? [],
     };
 });
