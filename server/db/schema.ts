@@ -1,5 +1,7 @@
 import {
     boolean,
+    check,
+    index,
     integer,
     json,
     pgEnum,
@@ -7,9 +9,11 @@ import {
     real,
     text,
     timestamp,
+    unique,
     uuid,
     varchar,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 export const characterTypeEnum = pgEnum('character_type', ['pc', 'npc']);
 
@@ -29,7 +33,9 @@ export const adventures = pgTable('adventures', {
     description: text('description'),
     playbookLabel: varchar('playbook_label', { length: 255 }),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+}, (t) => [
+        index('adventures_system_id_idx').on(t.systemId),
+]);
 
 export const locations = pgTable('locations', {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -38,7 +44,9 @@ export const locations = pgTable('locations', {
         .references(() => adventures.id, { onDelete: 'cascade' }),
     name: varchar('name', { length: 255 }).notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+}, (t) => [
+        index('locations_adventure_id_idx').on(t.adventureId),
+]);
 
 export const backgrounds = pgTable('backgrounds', {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -50,7 +58,9 @@ export const backgrounds = pgTable('backgrounds', {
     storagePath: text('storage_path').notNull(),
     altStoragePath: text('alt_storage_path'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+}, (t) => [
+        index('backgrounds_adventure_id_idx').on(t.adventureId),
+]);
 
 export const characters = pgTable('characters', {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -63,7 +73,9 @@ export const characters = pgTable('characters', {
     description: text('description'),
     avatarPath: text('avatar_path'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+}, (t) => [
+        index('characters_adventure_id_idx').on(t.adventureId),
+]);
 
 export const characterImages = pgTable('character_images', {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -73,10 +85,14 @@ export const characterImages = pgTable('character_images', {
     storagePath: text('storage_path').notNull(),
     isProfile: boolean('is_profile').default(false).notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+}, (t) => [
+        index('character_images_character_id_idx').on(t.characterId),
+]);
 
 export const displayState = pgTable('display_state', {
     id: uuid('id').defaultRandom().primaryKey(),
+    /** Always true; with the unique + check constraints below it limits the table to a single row. */
+    singleton: boolean('singleton').default(true).notNull(),
     activeAdventureId: uuid('active_adventure_id').references(() => adventures.id, {
         onDelete: 'set null',
     }),
@@ -98,7 +114,10 @@ export const displayState = pgTable('display_state', {
     trackingCardsScale: integer('tracking_cards_scale').default(3).notNull(),
     hiddenTrackingCardIds: uuid('hidden_tracking_card_ids').array().default([]).notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
-});
+}, (t) => [
+    unique('display_state_singleton_unique').on(t.singleton),
+    check('display_state_singleton_check', sql`${t.singleton} = true`),
+]);
 
 export const savedScenes = pgTable('saved_scenes', {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -114,7 +133,9 @@ export const savedScenes = pgTable('saved_scenes', {
     tableSideSeats: integer('table_side_seats').default(0).notNull(),
     useAltBackground: boolean('use_alt_background').default(false).notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+}, (t) => [
+        index('saved_scenes_adventure_id_idx').on(t.adventureId),
+]);
 
 export type System = typeof systems.$inferSelect;
 export type NewSystem = typeof systems.$inferInsert;
@@ -146,7 +167,9 @@ export const itemCategories = pgTable('item_categories', {
         .references(() => adventures.id, { onDelete: 'cascade' }),
     name: varchar('name', { length: 255 }).notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+}, (t) => [
+        index('item_categories_adventure_id_idx').on(t.adventureId),
+]);
 
 export const items = pgTable('items', {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -158,7 +181,9 @@ export const items = pgTable('items', {
     description: text('description'),
     storagePath: text('storage_path'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+}, (t) => [
+        index('items_adventure_id_idx').on(t.adventureId),
+]);
 
 export type ItemCategory = typeof itemCategories.$inferSelect;
 export type NewItemCategory = typeof itemCategories.$inferInsert;
@@ -173,7 +198,9 @@ export const characterGroups = pgTable('character_groups', {
         .references(() => adventures.id, { onDelete: 'cascade' }),
     name: varchar('name', { length: 255 }).notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+}, (t) => [
+        index('character_groups_adventure_id_idx').on(t.adventureId),
+]);
 
 export const characterGroupMembers = pgTable('character_group_members', {
     groupId: uuid('group_id')
@@ -182,7 +209,10 @@ export const characterGroupMembers = pgTable('character_group_members', {
     characterId: uuid('character_id')
         .notNull()
         .references(() => characters.id, { onDelete: 'cascade' }),
-});
+}, (t) => [
+        index('character_group_members_group_id_idx').on(t.groupId),
+        index('character_group_members_character_id_idx').on(t.characterId),
+]);
 
 export type CharacterGroup = typeof characterGroups.$inferSelect;
 export type NewCharacterGroup = typeof characterGroups.$inferInsert;
@@ -198,7 +228,9 @@ export const trackingCards = pgTable('tracking_cards', {
     characterId: uuid('character_id').references(() => characters.id, { onDelete: 'set null' }),
     sortOrder: integer('sort_order').default(0).notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+}, (t) => [
+        index('tracking_cards_adventure_id_idx').on(t.adventureId),
+]);
 
 export type TrackingCard = typeof trackingCards.$inferSelect;
 export type NewTrackingCard = typeof trackingCards.$inferInsert;
