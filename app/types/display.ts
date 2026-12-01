@@ -1,4 +1,4 @@
-import type { TrackingCard } from '#shared/types/models';
+import type { Adventure, System, TrackingCard } from '#shared/types/models';
 import type { BackgroundWithUrl } from './background';
 import type { CharacterWithUrl } from './character';
 
@@ -41,4 +41,29 @@ export interface DisplayState {
     hiddenCharacterIds: string[];
     hiddenTrackingCardIds: string[];
     trackingCards: DisplayTrackingCard[];
+}
+
+/** Shape of the `/api/display-state` response as consumed by the session page. */
+export interface DisplayStateResponse {
+    activeAdventureId: string | null;
+    adventure: Adventure | null;
+    system: System | null;
+    activeCharacterIds: string[];
+    activeCharacters: CharacterWithUrl[];
+    activeItemIds: string[];
+    selectedBackgroundId: string | null;
+    selectedBackground: BackgroundWithUrl | null;
+    galleryFitMode: 'cover' | 'contain';
+    bgFitMode: 'cover' | 'contain';
+    displayMode: 'scene' | 'table';
+    tableShape: 'round' | 'square' | 'rectangle';
+    tableSeats: number;
+    tableSideSeats: number;
+    showCharacters: boolean;
+    showItems: boolean;
+    showTrackingCards: boolean;
+    trackingCardsScale: number;
+    useAltBackground: boolean;
+    hiddenCharacterIds: string[];
+    hiddenTrackingCardIds: string[];
 }

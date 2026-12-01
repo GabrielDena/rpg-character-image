@@ -2,10 +2,29 @@
 import type { Adventure, Item, Location, System } from '#shared/types/models';
 import type { BackgroundWithUrl } from '~/types/background';
 import type { CharacterWithUrl } from '~/types/character';
+import type { DisplayStateResponse } from '~/types/display';
 import type { SavedScene } from '~/types/scene';
 
-function getPassword() {
-    return localStorage.getItem('app_password') ?? '';
+const getPassword = usePassword();
+
+async function patchDisplayState(fields: Record<string, unknown>) {
+    await $fetch('/api/display-state', {
+        method: 'PATCH',
+        body: { ...fields, password: getPassword() },
+    });
+}
+
+/** PATCH a single display-state field, then mirror it locally. Failures are non-fatal. */
+async function patchDisplayField<T>(field: string, local: Ref<T>, saving: Ref<boolean>, next: T) {
+    saving.value = true;
+    try {
+        await patchDisplayState({ [field]: next });
+        local.value = next;
+    } catch {
+        // non-fatal
+    } finally {
+        saving.value = false;
+    }
 }
 
 const toast = useToast();
@@ -22,10 +41,7 @@ const settingAdventure = ref(false);
 async function onAdventureSelected(adventure: Adventure, system: System) {
     settingAdventure.value = true;
     try {
-        await $fetch('/api/display-state', {
-            method: 'PATCH',
-            body: { activeAdventureId: adventure.id, password: getPassword() },
-        });
+        await patchDisplayState({ activeAdventureId: adventure.id });
         activeAdventureId.value = adventure.id;
         activeAdventure.value = adventure;
         activeSystem.value = system;
@@ -47,10 +63,7 @@ async function onAdventureSelected(adventure: Adventure, system: System) {
 async function onAdventureCleared() {
     settingAdventure.value = true;
     try {
-        await $fetch('/api/display-state', {
-            method: 'PATCH',
-            body: { activeAdventureId: null, password: getPassword() },
-        });
+        await patchDisplayState({ activeAdventureId: null });
         activeAdventureId.value = null;
         activeAdventure.value = null;
         activeSystem.value = null;
@@ -114,12 +127,12 @@ async function onSceneUpdated(ids: string[], withTransition = false) {
     savingScene.value = true;
     try {
         const newHidden = hiddenCharacterIds.value.filter((id) => ids.includes(id));
-        const body: Record<string, unknown> = { activeCharacterIds: ids, password: getPassword() };
+        const body: Record<string, unknown> = { activeCharacterIds: ids };
         if (newHidden.length !== hiddenCharacterIds.value.length) {
             body.hiddenCharacterIds = newHidden;
         }
         if (withTransition) body.withTransition = true;
-        await $fetch('/api/display-state', { method: 'PATCH', body });
+        await patchDisplayState(body);
         activeCharacterIds.value = ids;
         activeCharacters.value = allCharacters.value.filter((c) => ids.includes(c.id));
         if (newHidden.length !== hiddenCharacterIds.value.length) {
@@ -139,10 +152,7 @@ async function onSceneUpdated(ids: string[], withTransition = false) {
 async function onHiddenUpdated(ids: string[]) {
     savingHidden.value = true;
     try {
-        await $fetch('/api/display-state', {
-            method: 'PATCH',
-            body: { hiddenCharacterIds: ids, password: getPassword() },
-        });
+        await patchDisplayState({ hiddenCharacterIds: ids });
         hiddenCharacterIds.value = ids;
     } catch (e: unknown) {
         toast.add({
@@ -184,62 +194,22 @@ const savingTrackingCardsScale = ref(false);
 const hiddenTrackingCardIds = ref<string[]>([]);
 const savingHiddenTrackingCards = ref(false);
 
-async function toggleShowItems() {
-    const next = !showItems.value;
-    savingShowItems.value = true;
-    try {
-        await $fetch('/api/display-state', {
-            method: 'PATCH',
-            body: { showItems: next, password: getPassword() },
-        });
-        showItems.value = next;
-    } catch {
-        // non-fatal
-    } finally {
-        savingShowItems.value = false;
-    }
-}
+const toggleShowItems = () => patchDisplayField('showItems', showItems, savingShowItems, !showItems.value);
+const toggleShowTrackingCards = () =>
+    patchDisplayField('showTrackingCards', showTrackingCards, savingShowTrackingCards, !showTrackingCards.value);
+const toggleShowCharacters = () =>
+    patchDisplayField('showCharacters', showCharacters, savingShowCharacters, !showCharacters.value);
 
-async function toggleShowTrackingCards() {
-    const next = !showTrackingCards.value;
-    savingShowTrackingCards.value = true;
-    try {
-        await $fetch('/api/display-state', {
-            method: 'PATCH',
-            body: { showTrackingCards: next, password: getPassword() },
-        });
-        showTrackingCards.value = next;
-    } catch {
-        // non-fatal
-    } finally {
-        savingShowTrackingCards.value = false;
-    }
-}
-
-async function changeTrackingCardsScale(delta: 1 | -1) {
+function changeTrackingCardsScale(delta: 1 | -1) {
     const next = Math.min(5, Math.max(3, trackingCardsScale.value + delta));
     if (next === trackingCardsScale.value) return;
-    savingTrackingCardsScale.value = true;
-    try {
-        await $fetch('/api/display-state', {
-            method: 'PATCH',
-            body: { trackingCardsScale: next, password: getPassword() },
-        });
-        trackingCardsScale.value = next;
-    } catch {
-        // non-fatal
-    } finally {
-        savingTrackingCardsScale.value = false;
-    }
+    return patchDisplayField('trackingCardsScale', trackingCardsScale, savingTrackingCardsScale, next);
 }
 
 async function onHiddenTrackingCardsUpdated(ids: string[]) {
     savingHiddenTrackingCards.value = true;
     try {
-        await $fetch('/api/display-state', {
-            method: 'PATCH',
-            body: { hiddenTrackingCardIds: ids, password: getPassword() },
-        });
+        await patchDisplayState({ hiddenTrackingCardIds: ids });
         hiddenTrackingCardIds.value = ids;
     } catch (e: unknown) {
         toast.add({
@@ -249,22 +219,6 @@ async function onHiddenTrackingCardsUpdated(ids: string[]) {
         });
     } finally {
         savingHiddenTrackingCards.value = false;
-    }
-}
-
-async function toggleShowCharacters() {
-    const next = !showCharacters.value;
-    savingShowCharacters.value = true;
-    try {
-        await $fetch('/api/display-state', {
-            method: 'PATCH',
-            body: { showCharacters: next, password: getPassword() },
-        });
-        showCharacters.value = next;
-    } catch {
-        // non-fatal
-    } finally {
-        savingShowCharacters.value = false;
     }
 }
 
@@ -278,12 +232,10 @@ const savingTableConfig = ref(false);
 async function onSetScene() {
     savingTableConfig.value = true;
     try {
-        await $fetch('/api/display-state', {
-            method: 'PATCH',
-            body: { displayMode: 'scene', password: getPassword() },
-        });
+        await patchDisplayState({ displayMode: 'scene' });
         displayMode.value = 'scene';
     } catch {
+        // non-fatal
     } finally {
         savingTableConfig.value = false;
     }
@@ -292,57 +244,27 @@ async function onSetScene() {
 async function onSetTable(config: { shape: 'round' | 'square' | 'rectangle'; seats: number; sideSeats: number }) {
     savingTableConfig.value = true;
     try {
-        await $fetch('/api/display-state', {
-            method: 'PATCH',
-            body: {
-                displayMode: 'table',
-                tableShape: config.shape,
-                tableSeats: config.seats,
-                tableSideSeats: config.sideSeats,
-                password: getPassword(),
-            },
+        await patchDisplayState({
+            displayMode: 'table',
+            tableShape: config.shape,
+            tableSeats: config.seats,
+            tableSideSeats: config.sideSeats,
         });
         displayMode.value = 'table';
         tableShape.value = config.shape;
         tableSeats.value = config.seats;
         tableSideSeats.value = config.sideSeats;
     } catch {
+        // non-fatal
     } finally {
         savingTableConfig.value = false;
     }
 }
 
-async function toggleFitMode() {
-    const next = galleryFitMode.value === 'cover' ? 'contain' : 'cover';
-    savingFitMode.value = true;
-    try {
-        await $fetch('/api/display-state', {
-            method: 'PATCH',
-            body: { galleryFitMode: next, password: getPassword() },
-        });
-        galleryFitMode.value = next;
-    } catch {
-        // non-fatal
-    } finally {
-        savingFitMode.value = false;
-    }
-}
-
-async function toggleBgFitMode() {
-    const next = bgFitMode.value === 'cover' ? 'contain' : 'cover';
-    savingBgFitMode.value = true;
-    try {
-        await $fetch('/api/display-state', {
-            method: 'PATCH',
-            body: { bgFitMode: next, password: getPassword() },
-        });
-        bgFitMode.value = next;
-    } catch {
-        // non-fatal
-    } finally {
-        savingBgFitMode.value = false;
-    }
-}
+const toggleFitMode = () =>
+    patchDisplayField('galleryFitMode', galleryFitMode, savingFitMode, galleryFitMode.value === 'cover' ? 'contain' : 'cover');
+const toggleBgFitMode = () =>
+    patchDisplayField('bgFitMode', bgFitMode, savingBgFitMode, bgFitMode.value === 'cover' ? 'contain' : 'cover');
 
 // ── Backgrounds ───────────────────────────────────────────────────────────────────────
 const allBackgrounds = ref<BackgroundWithUrl[]>([]);
@@ -387,10 +309,7 @@ async function fetchBackgrounds(adventureId: string) {
 async function onBackgroundSelected(backgroundId: string | null) {
     savingBackground.value = true;
     try {
-        await $fetch('/api/display-state', {
-            method: 'PATCH',
-            body: { selectedBackgroundId: backgroundId, withTransition: true, password: getPassword() },
-        });
+        await patchDisplayState({ selectedBackgroundId: backgroundId, withTransition: true });
         selectedBackground.value = allBackgrounds.value.find((c) => c.id === backgroundId) ?? null;
     } catch (e: unknown) {
         toast.add({
@@ -408,10 +327,7 @@ async function onToggleAltBackground() {
     useAltBackground.value = next;
     store.setAltBackground(next);
     try {
-        await $fetch('/api/display-state', {
-            method: 'PATCH',
-            body: { useAltBackground: next, password: getPassword() },
-        });
+        await patchDisplayState({ useAltBackground: next });
     } catch {
         useAltBackground.value = !next;
         store.setAltBackground(!next);
@@ -444,10 +360,7 @@ async function fetchItems(adventureId: string) {
 async function onItemsUpdated(ids: string[]) {
     savingItems.value = true;
     try {
-        await $fetch('/api/display-state', {
-            method: 'PATCH',
-            body: { activeItemIds: ids, password: getPassword() },
-        });
+        await patchDisplayState({ activeItemIds: ids });
         activeItemIds.value = ids;
     } catch (e: unknown) {
         toast.add({
@@ -458,6 +371,24 @@ async function onItemsUpdated(ids: string[]) {
     } finally {
         savingItems.value = false;
     }
+}
+
+/** Copies the plain display-state fields from an API response into local refs. */
+function applyDisplayState(state: DisplayStateResponse) {
+    activeItemIds.value = state.activeItemIds ?? [];
+    galleryFitMode.value = state.galleryFitMode ?? 'cover';
+    bgFitMode.value = state.bgFitMode ?? 'cover';
+    displayMode.value = state.displayMode ?? 'scene';
+    tableShape.value = state.tableShape ?? 'round';
+    tableSeats.value = state.tableSeats ?? 4;
+    tableSideSeats.value = state.tableSideSeats ?? 0;
+    showCharacters.value = state.showCharacters ?? true;
+    showItems.value = state.showItems ?? false;
+    showTrackingCards.value = state.showTrackingCards ?? false;
+    trackingCardsScale.value = state.trackingCardsScale ?? 3;
+    useAltBackground.value = state.useAltBackground ?? false;
+    hiddenCharacterIds.value = state.hiddenCharacterIds ?? [];
+    hiddenTrackingCardIds.value = state.hiddenTrackingCardIds ?? [];
 }
 
 // ── WS sync ────────────────────────────────────────────────────────────────────
@@ -481,43 +412,11 @@ watch(
     async () => {
         if (isSaving.value || !activeAdventureId.value) return;
         try {
-            const state = await $fetch<{
-                activeAdventureId: string | null;
-                activeCharacterIds: string[];
-                activeCharacters: CharacterWithUrl[];
-                activeItemIds: string[];
-                selectedBackground: BackgroundWithUrl | null;
-                galleryFitMode: 'cover' | 'contain';
-                bgFitMode: 'cover' | 'contain';
-                displayMode: 'scene' | 'table';
-                tableShape: 'round' | 'square' | 'rectangle';
-                tableSeats: number;
-                tableSideSeats: number;
-                showCharacters: boolean;
-                showItems: boolean;
-                showTrackingCards: boolean;
-                trackingCardsScale: number;
-                useAltBackground: boolean;
-                hiddenCharacterIds: string[];
-                hiddenTrackingCardIds: string[];
-            }>('/api/display-state');
+            const state = await $fetch<DisplayStateResponse>('/api/display-state');
+            applyDisplayState(state);
             activeCharacterIds.value = state.activeCharacterIds;
             activeCharacters.value = state.activeCharacters;
-            activeItemIds.value = state.activeItemIds ?? [];
             selectedBackground.value = state.selectedBackground;
-            galleryFitMode.value = state.galleryFitMode ?? 'cover';
-            bgFitMode.value = state.bgFitMode ?? 'cover';
-            displayMode.value = state.displayMode ?? 'scene';
-            tableShape.value = state.tableShape ?? 'round';
-            tableSeats.value = state.tableSeats ?? 4;
-            tableSideSeats.value = state.tableSideSeats ?? 0;
-            showCharacters.value = state.showCharacters ?? true;
-            showItems.value = state.showItems ?? false;
-            showTrackingCards.value = state.showTrackingCards ?? false;
-            trackingCardsScale.value = state.trackingCardsScale ?? 3;
-            useAltBackground.value = state.useAltBackground ?? false;
-            hiddenCharacterIds.value = state.hiddenCharacterIds ?? [];
-            hiddenTrackingCardIds.value = state.hiddenTrackingCardIds ?? [];
         } catch {
             // non-fatal
         }
@@ -527,29 +426,7 @@ watch(
 // ── Init ───────────────────────────────────────────────────────────────────────
 onMounted(async () => {
     loadingState.value = true;
-    const state = await $fetch<{
-        activeAdventureId: string | null;
-        adventure: Adventure | null;
-        system: System | null;
-        activeCharacterIds: string[];
-        activeCharacters: CharacterWithUrl[];
-        activeItemIds: string[];
-        selectedBackgroundId: string | null;
-        selectedBackground: BackgroundWithUrl | null;
-        galleryFitMode: 'cover' | 'contain';
-        bgFitMode: 'cover' | 'contain';
-        displayMode: 'scene' | 'table';
-        tableShape: 'round' | 'square' | 'rectangle';
-        tableSeats: number;
-        tableSideSeats: number;
-        showCharacters: boolean;
-        showItems: boolean;
-        showTrackingCards: boolean;
-        trackingCardsScale: number;
-        useAltBackground: boolean;
-        hiddenCharacterIds: string[];
-        hiddenTrackingCardIds: string[];
-    }>('/api/display-state');
+    const state = await $fetch<DisplayStateResponse>('/api/display-state');
 
     try {
         if (state.activeAdventureId && state.adventure && state.system) {
@@ -557,7 +434,6 @@ onMounted(async () => {
             activeAdventure.value = state.adventure;
             activeSystem.value = state.system;
             activeCharacterIds.value = state.activeCharacterIds;
-            activeItemIds.value = state.activeItemIds ?? [];
             await Promise.all([
                 fetchCharacters(state.activeAdventureId),
                 fetchBackgrounds(state.activeAdventureId),
@@ -569,20 +445,9 @@ onMounted(async () => {
                 .sort((a, b) => a.name.localeCompare(b.name));
             selectedBackground.value = state.selectedBackground;
         }
-        galleryFitMode.value = state.galleryFitMode ?? 'cover';
-        bgFitMode.value = state.bgFitMode ?? 'cover';
-        displayMode.value = state.displayMode ?? 'scene';
-        tableShape.value = state.tableShape ?? 'round';
-        tableSeats.value = state.tableSeats ?? 4;
-        tableSideSeats.value = state.tableSideSeats ?? 0;
-        showCharacters.value = state.showCharacters ?? true;
-        showItems.value = state.showItems ?? false;
-        showTrackingCards.value = state.showTrackingCards ?? false;
-        trackingCardsScale.value = state.trackingCardsScale ?? 3;
-        useAltBackground.value = state.useAltBackground ?? false;
-        hiddenCharacterIds.value = state.hiddenCharacterIds ?? [];
-        hiddenTrackingCardIds.value = state.hiddenTrackingCardIds ?? [];
+        applyDisplayState(state);
     } catch {
+        // non-fatal
     } finally {
         loadingState.value = false;
     }

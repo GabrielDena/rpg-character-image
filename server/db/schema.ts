@@ -2,6 +2,7 @@ import {
     boolean,
     integer,
     json,
+    pgEnum,
     pgTable,
     real,
     text,
@@ -9,6 +10,8 @@ import {
     uuid,
     varchar,
 } from 'drizzle-orm/pg-core';
+
+export const characterTypeEnum = pgEnum('character_type', ['pc', 'npc']);
 
 export const systems = pgTable('systems', {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -55,7 +58,7 @@ export const characters = pgTable('characters', {
         .notNull()
         .references(() => adventures.id, { onDelete: 'cascade' }),
     name: varchar('name', { length: 255 }).notNull(),
-    type: varchar('type', { length: 3 }).notNull().default('npc'),
+    type: characterTypeEnum('type').notNull().default('npc'),
     playbook: varchar('playbook', { length: 255 }),
     description: text('description'),
     avatarPath: text('avatar_path'),
