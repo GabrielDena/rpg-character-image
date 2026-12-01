@@ -1,0 +1,178 @@
+import type { DisplayStateResponse } from '~/types/display';
+
+type FitMode = 'cover' | 'contain';
+type TableShape = 'round' | 'square' | 'rectangle';
+
+/** Display configuration: fit modes, visibility toggles, table layout, alt background, tracking cards. */
+export function useSessionDisplay() {
+    const store = useAppStore();
+    const { patchDisplayState, patchDisplayField } = useDisplayPatch();
+    const showError = useErrorToast();
+
+    // Fit modes
+    const galleryFitMode = ref<FitMode>('cover');
+    const savingFitMode = ref(false);
+    const bgFitMode = ref<FitMode>('cover');
+    const savingBgFitMode = ref(false);
+
+    // Show/hide
+    const showCharacters = ref(true);
+    const savingShowCharacters = ref(false);
+    const showItems = ref(false);
+    const savingShowItems = ref(false);
+    const showTrackingCards = ref(false);
+    const savingShowTrackingCards = ref(false);
+    const trackingCardsScale = ref(3);
+    const savingTrackingCardsScale = ref(false);
+    const hiddenTrackingCardIds = ref<string[]>([]);
+    const savingHiddenTrackingCards = ref(false);
+
+    // Table / display mode
+    const displayMode = ref<'scene' | 'table'>('scene');
+    const tableShape = ref<TableShape>('round');
+    const tableSeats = ref(4);
+    const tableSideSeats = ref(0);
+    const savingTableConfig = ref(false);
+
+    const useAltBackground = ref(false);
+
+    const toggleShowItems = () => patchDisplayField('showItems', showItems, savingShowItems, !showItems.value);
+    const toggleShowTrackingCards = () =>
+        patchDisplayField('showTrackingCards', showTrackingCards, savingShowTrackingCards, !showTrackingCards.value);
+    const toggleShowCharacters = () =>
+        patchDisplayField('showCharacters', showCharacters, savingShowCharacters, !showCharacters.value);
+    const toggleFitMode = () =>
+        patchDisplayField('galleryFitMode', galleryFitMode, savingFitMode, galleryFitMode.value === 'cover' ? 'contain' : 'cover');
+    const toggleBgFitMode = () =>
+        patchDisplayField('bgFitMode', bgFitMode, savingBgFitMode, bgFitMode.value === 'cover' ? 'contain' : 'cover');
+
+    function changeTrackingCardsScale(delta: 1 | -1) {
+        const next = Math.min(5, Math.max(3, trackingCardsScale.value + delta));
+        if (next === trackingCardsScale.value) return;
+        return patchDisplayField('trackingCardsScale', trackingCardsScale, savingTrackingCardsScale, next);
+    }
+
+    async function onHiddenTrackingCardsUpdated(ids: string[]) {
+        savingHiddenTrackingCards.value = true;
+        try {
+            await patchDisplayState({ hiddenTrackingCardIds: ids });
+            hiddenTrackingCardIds.value = ids;
+        } catch (e: unknown) {
+            showError('Failed to update visibility', e);
+        } finally {
+            savingHiddenTrackingCards.value = false;
+        }
+    }
+
+    async function onSetScene() {
+        savingTableConfig.value = true;
+        try {
+            await patchDisplayState({ displayMode: 'scene' });
+            displayMode.value = 'scene';
+        } catch {
+            // non-fatal
+        } finally {
+            savingTableConfig.value = false;
+        }
+    }
+
+    async function onSetTable(config: { shape: TableShape; seats: number; sideSeats: number }) {
+        savingTableConfig.value = true;
+        try {
+            await patchDisplayState({
+                displayMode: 'table',
+                tableShape: config.shape,
+                tableSeats: config.seats,
+                tableSideSeats: config.sideSeats,
+            });
+            displayMode.value = 'table';
+            tableShape.value = config.shape;
+            tableSeats.value = config.seats;
+            tableSideSeats.value = config.sideSeats;
+        } catch {
+            // non-fatal
+        } finally {
+            savingTableConfig.value = false;
+        }
+    }
+
+    async function onToggleAltBackground() {
+        const next = !useAltBackground.value;
+        useAltBackground.value = next;
+        store.setAltBackground(next);
+        try {
+            await patchDisplayState({ useAltBackground: next });
+        } catch {
+            useAltBackground.value = !next;
+            store.setAltBackground(!next);
+        }
+    }
+
+    watch(
+        () => store.altBackground,
+        (val) => {
+            useAltBackground.value = val;
+        }
+    );
+
+    function applyState(state: DisplayStateResponse) {
+        galleryFitMode.value = state.galleryFitMode ?? 'cover';
+        bgFitMode.value = state.bgFitMode ?? 'cover';
+        displayMode.value = state.displayMode ?? 'scene';
+        tableShape.value = state.tableShape ?? 'round';
+        tableSeats.value = state.tableSeats ?? 4;
+        tableSideSeats.value = state.tableSideSeats ?? 0;
+        showCharacters.value = state.showCharacters ?? true;
+        showItems.value = state.showItems ?? false;
+        showTrackingCards.value = state.showTrackingCards ?? false;
+        trackingCardsScale.value = state.trackingCardsScale ?? 3;
+        useAltBackground.value = state.useAltBackground ?? false;
+        hiddenTrackingCardIds.value = state.hiddenTrackingCardIds ?? [];
+    }
+
+    /** True while any display-config write is in flight (used to ignore WS echoes). */
+    const isSaving = computed(
+        () =>
+            savingFitMode.value ||
+            savingTableConfig.value ||
+            savingShowCharacters.value ||
+            savingShowItems.value ||
+            savingShowTrackingCards.value ||
+            savingTrackingCardsScale.value
+    );
+
+    return {
+        galleryFitMode,
+        savingFitMode,
+        bgFitMode,
+        savingBgFitMode,
+        showCharacters,
+        savingShowCharacters,
+        showItems,
+        savingShowItems,
+        showTrackingCards,
+        savingShowTrackingCards,
+        trackingCardsScale,
+        savingTrackingCardsScale,
+        hiddenTrackingCardIds,
+        savingHiddenTrackingCards,
+        displayMode,
+        tableShape,
+        tableSeats,
+        tableSideSeats,
+        savingTableConfig,
+        useAltBackground,
+        isSaving,
+        toggleShowItems,
+        toggleShowTrackingCards,
+        toggleShowCharacters,
+        toggleFitMode,
+        toggleBgFitMode,
+        changeTrackingCardsScale,
+        onHiddenTrackingCardsUpdated,
+        onSetScene,
+        onSetTable,
+        onToggleAltBackground,
+        applyState,
+    };
+}
