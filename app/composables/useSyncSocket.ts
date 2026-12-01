@@ -8,20 +8,20 @@ export const useSyncSocket = () => {
             case 'background-updated':
             case 'adventure-updated':
             case 'character-updated':
-                store.notifyDisplayStateUpdated();
+                store.notify('display');
                 break;
             case 'display-transition':
-                store.notifyDisplayStateUpdated();
-                store.notifyDisplayTransition();
+                store.notify('display');
+                store.notify('display-transition');
                 break;
             case 'scene-updated':
-                store.notifyScenesUpdated();
+                store.notify('scenes');
                 break;
             case 'alt-background-toggled':
                 store.setAltBackground(message.data.useAltBackground === 'true');
                 break;
             case 'tracking-card-updated':
-                store.notifyTrackingCardsUpdated();
+                store.notify('tracking-cards');
                 break;
             default:
                 console.warn('Unknown message type:', (message as any).type);

@@ -78,9 +78,11 @@ const visibleCharacters = computed(() => {
 
 const count = computed(() => visibleCharacters.value.length);
 
+const WIDESCREEN_BREAKPOINT = 1920;
+
 const cols = computed(() => {
     if (count.value === 0) return 1;
-    const maxCols = containerWidth.value > 1980 ? 4 : 3;
+    const maxCols = containerWidth.value > WIDESCREEN_BREAKPOINT ? 4 : 3;
     return Math.min(count.value, maxCols);
 });
 
@@ -176,9 +178,9 @@ const TRANSITIONS = [
     'fade', 'wipe-right', 'wipe-left', 'wipe-down', 'wipe-up',
     'split-h', 'split-v', 'blinds-h', 'blinds-v', 'zoom', 'checkerboard',
 ];
-const COVER_DURATION = 900;
-const REVEAL_DURATION = 900;
-const PRELOAD_BUFFER = 400; // extra hold after fetchState so images can load
+const COVER_DURATION_MS = 900;
+const REVEAL_DURATION_MS = 900;
+const PRELOAD_BUFFER_MS = 400; // extra hold after fetchState so images can load
 const transitionPhase = ref<'idle' | 'covering' | 'revealing'>('idle');
 const activeTransition = ref('');
 // Precomputed shuffle of indices 0-11 so checkerboard cells pop in pseudo-random order
@@ -188,11 +190,11 @@ async function triggerSceneTransition() {
     if (transitionPhase.value !== 'idle' || swapping.value) return;
     activeTransition.value = TRANSITIONS[Math.floor(Math.random() * TRANSITIONS.length)];
     transitionPhase.value = 'covering';
-    await new Promise<void>((r) => setTimeout(r, COVER_DURATION));
+    await new Promise<void>((r) => setTimeout(r, COVER_DURATION_MS));
     await fetchState();
-    await new Promise<void>((r) => setTimeout(r, PRELOAD_BUFFER));
+    await new Promise<void>((r) => setTimeout(r, PRELOAD_BUFFER_MS));
     transitionPhase.value = 'revealing';
-    await new Promise<void>((r) => setTimeout(r, REVEAL_DURATION));
+    await new Promise<void>((r) => setTimeout(r, REVEAL_DURATION_MS));
     transitionPhase.value = 'idle';
 }
 

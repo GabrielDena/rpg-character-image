@@ -30,7 +30,7 @@ async function patchDisplayField<T>(field: string, local: Ref<T>, saving: Ref<bo
 const toast = useToast();
 const store = useAppStore();
 const loadingState = ref(false);
-const show = ref(true);
+const showPanelContent = ref(true);
 
 // ── Active campaign ────────────────────────────────────────────────────────────
 const activeAdventureId = ref<string | null>(null);
@@ -476,7 +476,7 @@ onMounted(async () => {
                         @clear="onAdventureCleared"
                     />
                     <SessionBackgroundSelector
-                        v-model="show"
+                        v-model="showPanelContent"
                         class="col-span-5 min-w-0"
                         :backgrounds="allBackgrounds"
                         :locations="allLocations"
@@ -488,7 +488,7 @@ onMounted(async () => {
                         @toggle-alt="onToggleAltBackground"
                     />
                     <SessionDisplayPanel
-                        v-model="show"
+                        v-model="showPanelContent"
                         class="col-span-2"
                         :gallery-fit-mode="galleryFitMode"
                         :saving-fit-mode="savingFitMode"

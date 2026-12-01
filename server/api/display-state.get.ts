@@ -10,7 +10,6 @@ import {
     trackingCards,
     useDb,
 } from '../db';
-import { getPublicUrl } from '../utils/storage';
 
 function reconcileSeatAssignments(
     raw: (string | null)[] | null | undefined,

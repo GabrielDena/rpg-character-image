@@ -7,20 +7,16 @@ export const useAppStore = defineStore('app', () => {
     const isFullscreen = ref(false);
     const navCollapsed = ref(false);
 
-    function notifyDisplayStateUpdated() {
-        displayStateVersion.value++;
-    }
+    const versions = {
+        display: displayStateVersion,
+        'display-transition': displayTransitionVersion,
+        scenes: scenesVersion,
+        'tracking-cards': trackingCardsVersion,
+    } as const;
 
-    function notifyDisplayTransition() {
-        displayTransitionVersion.value++;
-    }
-
-    function notifyScenesUpdated() {
-        scenesVersion.value++;
-    }
-
-    function notifyTrackingCardsUpdated() {
-        trackingCardsVersion.value++;
+    /** Bumps the version counter for a channel so watchers refetch. */
+    function notify(channel: keyof typeof versions) {
+        versions[channel].value++;
     }
 
     function setAltBackground(value: boolean) {
@@ -38,12 +34,9 @@ export const useAppStore = defineStore('app', () => {
     return {
         displayStateVersion,
         displayTransitionVersion,
-        notifyDisplayStateUpdated,
-        notifyDisplayTransition,
         scenesVersion,
-        notifyScenesUpdated,
         trackingCardsVersion,
-        notifyTrackingCardsUpdated,
+        notify,
         altBackground,
         setAltBackground,
         isFullscreen,
