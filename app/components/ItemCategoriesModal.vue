@@ -21,9 +21,7 @@ const newName = ref('');
 const editingId = ref<string | null>(null);
 const editingName = ref('');
 
-function getPassword() {
-    return localStorage.getItem('app_password') ?? '';
-}
+const getPassword = usePassword();
 
 async function addCategory() {
     const name = newName.value.trim();

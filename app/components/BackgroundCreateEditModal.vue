@@ -75,9 +75,7 @@ function removeAltImage() {
     if (altFileInputRef.value) altFileInputRef.value.value = '';
 }
 
-function getPassword() {
-    return localStorage.getItem('app_password') ?? '';
-}
+const getPassword = usePassword();
 
 async function save() {
     const name = formName.value.trim();

@@ -28,9 +28,7 @@ const saving = ref(false);
 const confirmDeleteId = ref<string | null>(null);
 const deleting = ref(false);
 
-function getPassword() {
-    return localStorage.getItem('app_password') ?? '';
-}
+const getPassword = usePassword();
 
 const characterMap = computed(() => {
     const map = new Map<string, CharacterWithUrl>();

@@ -30,9 +30,7 @@ const showDeleteAllModal = ref(false);
 const showDetailModal = ref(false);
 const selectedScene = ref<SavedScene | null>(null);
 
-function getPassword() {
-    return localStorage.getItem('app_password') ?? '';
-}
+const getPassword = usePassword();
 
 async function loadScenes() {
     loading.value = true;

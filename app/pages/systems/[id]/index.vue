@@ -25,9 +25,7 @@ const deleteError = ref<string | null>(null);
 
 const toast = useToast();
 
-function getPassword() {
-    return localStorage.getItem('app_password') ?? '';
-}
+const getPassword = usePassword();
 
 async function fetchData() {
     loading.value = true;

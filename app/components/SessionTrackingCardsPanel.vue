@@ -28,9 +28,7 @@ function toggleHidden(id: string) {
     emit('updateHidden', next);
 }
 
-function getPassword() {
-    return localStorage.getItem('app_password') ?? '';
-}
+const getPassword = usePassword();
 
 const toast = useToast();
 const store = useAppStore();

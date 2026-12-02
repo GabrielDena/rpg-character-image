@@ -68,9 +68,7 @@ const deletingImage = ref(false);
 const showDeleteCharacterModal = ref(false);
 const deletingCharacter = ref(false);
 
-function getPassword() {
-    return localStorage.getItem('app_password') ?? '';
-}
+const getPassword = usePassword();
 
 const allGroups = computed(() => {
     const extra = localGroups.value.filter((g) => !(props.groups ?? []).some((pg) => pg.id === g.id));

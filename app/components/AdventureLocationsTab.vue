@@ -28,9 +28,7 @@ const filtered = computed(() => {
     return props.locations.filter((l) => l.name.toLowerCase().includes(q));
 });
 
-function getPassword() {
-    return localStorage.getItem('app_password') ?? '';
-}
+const getPassword = usePassword();
 
 async function addLocation() {
     const name = newName.value.trim();

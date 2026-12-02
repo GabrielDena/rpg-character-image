@@ -4,7 +4,11 @@ import type { DisplayCharacter, DisplayState } from '~/types/display';
 
 const state = ref<DisplayState>({
     activeAdventureId: null,
+    adventure: null,
+    system: null,
+    activeCharacterIds: [],
     activeCharacters: [],
+    activeItemIds: [],
     activeItems: [],
     selectedBackground: null,
     galleryFitMode: 'cover',

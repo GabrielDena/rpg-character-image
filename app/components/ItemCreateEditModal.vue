@@ -32,9 +32,7 @@ const saveError = ref<string | null>(null);
 const showDeleteConfirm = ref(false);
 const deleting = ref(false);
 
-function getPassword() {
-    return localStorage.getItem('app_password') ?? '';
-}
+const getPassword = usePassword();
 
 watch(
     () => props.open,

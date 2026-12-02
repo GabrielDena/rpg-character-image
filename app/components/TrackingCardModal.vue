@@ -17,9 +17,7 @@ const emit = defineEmits<{
 
 const isEditing = computed(() => !!props.card);
 
-function getPassword() {
-    return localStorage.getItem('app_password') ?? '';
-}
+const getPassword = usePassword();
 
 const saving = ref(false);
 

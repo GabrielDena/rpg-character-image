@@ -14,9 +14,7 @@ const formDescription = ref('');
 const creating = ref(false);
 const createError = ref<string | null>(null);
 
-function getPassword() {
-    return localStorage.getItem('app_password') ?? '';
-}
+const getPassword = usePassword();
 
 watch(
     () => props.open,

@@ -21,9 +21,14 @@ export interface DisplayItem {
     url: string | null;
 }
 
+/** Shape of the `/api/display-state` response, shared by the session and display pages. */
 export interface DisplayState {
     activeAdventureId: string | null;
+    adventure: Adventure | null;
+    system: System | null;
+    activeCharacterIds: string[];
     activeCharacters: DisplayCharacter[];
+    activeItemIds: string[];
     activeItems: DisplayItem[];
     selectedBackground: (BackgroundWithUrl & { url: string }) | null;
     galleryFitMode: 'cover' | 'contain';
@@ -43,27 +48,4 @@ export interface DisplayState {
     trackingCards: DisplayTrackingCard[];
 }
 
-/** Shape of the `/api/display-state` response as consumed by the session page. */
-export interface DisplayStateResponse {
-    activeAdventureId: string | null;
-    adventure: Adventure | null;
-    system: System | null;
-    activeCharacterIds: string[];
-    activeCharacters: CharacterWithUrl[];
-    activeItemIds: string[];
-    selectedBackgroundId: string | null;
-    selectedBackground: BackgroundWithUrl | null;
-    galleryFitMode: 'cover' | 'contain';
-    bgFitMode: 'cover' | 'contain';
-    displayMode: 'scene' | 'table';
-    tableShape: 'round' | 'square' | 'rectangle';
-    tableSeats: number;
-    tableSideSeats: number;
-    showCharacters: boolean;
-    showItems: boolean;
-    showTrackingCards: boolean;
-    trackingCardsScale: number;
-    useAltBackground: boolean;
-    hiddenCharacterIds: string[];
-    hiddenTrackingCardIds: string[];
-}
+export type DisplayStateResponse = DisplayState;
