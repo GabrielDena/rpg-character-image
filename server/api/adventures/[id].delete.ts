@@ -1,28 +1,22 @@
-import { eq } from 'drizzle-orm';
+import type { AdventurePayload } from '#shared/types/sync';
+import { and, eq, isNull } from 'drizzle-orm';
 import { adventures, useDb } from '../../db';
 
+/** Soft delete: the row (and any files it points to) is kept, just hidden from every read. */
 export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id');
     if (!id) throw createError({ statusCode: 400, message: 'id is required' });
 
-    const db = useDb();
-    const rows = await db.select().from(adventures).where(eq(adventures.id, id));
-    const adventure = rows[0];
-    if (!adventure) throw createError({ statusCode: 404, message: 'Adventure not found' });
+    const rows = await useDb()
+        .update(adventures)
+        .set({ deletedAt: new Date() })
+        .where(and(eq(adventures.id, id), isNull(adventures.deletedAt)))
+        .returning();
+    const row = rows[0];
+    if (!row) throw createError({ statusCode: 404, message: 'Adventure not found' });
 
-    // Remove all files in the adventure's storage folder
-    const { systemId } = adventure;
-    const folderPrefix = `${systemId}/${id}/`;
-    const { data: fileList } = await supabaseAdmin()
-        .storage.from(STORAGE_BUCKET)
-        .list(`${systemId}/${id}`, { limit: 1000 });
-
-    if (fileList && fileList.length > 0) {
-        const paths = fileList.map((f) => `${folderPrefix}${f.name}`);
-        await removeFromStorage(paths);
-    }
-
-    await db.delete(adventures).where(eq(adventures.id, id));
+    const payload: AdventurePayload = { type: 'adventure-updated', data: { activeAdventureId: row.id } };
+    broadcast(payload);
 
     return { ok: true };
 });

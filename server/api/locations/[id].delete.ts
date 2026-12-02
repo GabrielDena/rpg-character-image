@@ -1,15 +1,18 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { locations, useDb } from '../../db';
 
+/** Soft delete: the row (and any files it points to) is kept, just hidden from every read. */
 export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id');
     if (!id) throw createError({ statusCode: 400, message: 'id is required' });
 
-    const db = useDb();
-    const rows = await db.select().from(locations).where(eq(locations.id, id));
-    if (!rows[0]) throw createError({ statusCode: 404, message: 'Location not found' });
-
-    await db.delete(locations).where(eq(locations.id, id));
+    const rows = await useDb()
+        .update(locations)
+        .set({ deletedAt: new Date() })
+        .where(and(eq(locations.id, id), isNull(locations.deletedAt)))
+        .returning();
+    const row = rows[0];
+    if (!row) throw createError({ statusCode: 404, message: 'Location not found' });
 
     return { ok: true };
 });

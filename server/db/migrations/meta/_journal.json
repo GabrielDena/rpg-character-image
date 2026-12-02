@@ -204,6 +204,13 @@
       "when": 1796147230046,
       "tag": "0028_quiet_king_bedlam",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796238077329,
+      "tag": "0029_cultured_grey_gargoyle",
+      "breakpoints": true
     }
   ]
 }

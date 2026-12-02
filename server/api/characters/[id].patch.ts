@@ -1,5 +1,5 @@
 import type { CharacterUpdatedPayload } from '#shared/types/sync';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { characterGroupMembers, characters, useDb } from '../../db';
 
@@ -19,7 +19,11 @@ export default defineEventHandler(async (event) => {
     const { groupIds, ...fields } = parseOrThrow(bodySchema, body);
 
     const db = useDb();
-    const rows = await db.update(characters).set(fields).where(eq(characters.id, id)).returning();
+    const alive = and(eq(characters.id, id), isNull(characters.deletedAt));
+    // A body with only groupIds has no columns to set, which drizzle rejects, so just read the row then.
+    const rows = Object.keys(fields).length
+        ? await db.update(characters).set(fields).where(alive).returning()
+        : await db.select().from(characters).where(alive);
     const character = rows[0];
     if (!character) throw createError({ statusCode: 404, message: 'Character not found' });
 

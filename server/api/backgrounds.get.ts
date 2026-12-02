@@ -1,5 +1,5 @@
-import { asc, eq } from 'drizzle-orm';
-import { backgrounds, useDb } from '../db';
+import { and, asc, eq, isNull } from 'drizzle-orm';
+import { backgrounds, locations, useDb } from '../db';
 
 export default defineEventHandler(async (event) => {
     const { adventureId } = getQuery(event);
@@ -11,8 +11,13 @@ export default defineEventHandler(async (event) => {
     const rows = await db
         .select()
         .from(backgrounds)
-        .where(eq(backgrounds.adventureId, adventureId))
+        .where(and(eq(backgrounds.adventureId, adventureId), isNull(backgrounds.deletedAt)))
         .orderBy(asc(backgrounds.name));
 
-    return { backgrounds: rows.map(toBackgroundWithUrls) };
+    const deletedLocations = await deletedIds(locations, adventureId);
+    return {
+        backgrounds: rows.map((bg) =>
+            toBackgroundWithUrls(bg.locationId && deletedLocations.has(bg.locationId) ? { ...bg, locationId: null } : bg)
+        ),
+    };
 });

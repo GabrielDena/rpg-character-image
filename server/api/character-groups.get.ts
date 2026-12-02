@@ -1,5 +1,5 @@
-import { asc, eq, inArray } from 'drizzle-orm';
-import { characterGroupMembers, characterGroups, useDb } from '../db';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { characterGroupMembers, characterGroups, characters, useDb } from '../db';
 
 export default defineEventHandler(async (event) => {
     const { adventureId } = getQuery(event);
@@ -11,14 +11,20 @@ export default defineEventHandler(async (event) => {
     const groups = await db
         .select()
         .from(characterGroups)
-        .where(eq(characterGroups.adventureId, adventureId))
+        .where(and(eq(characterGroups.adventureId, adventureId), isNull(characterGroups.deletedAt)))
         .orderBy(asc(characterGroups.createdAt));
 
     const members = groups.length
         ? await db
-              .select()
+              .select({ groupId: characterGroupMembers.groupId, characterId: characterGroupMembers.characterId })
               .from(characterGroupMembers)
-              .where(inArray(characterGroupMembers.groupId, groups.map((g) => g.id)))
+              .innerJoin(characters, eq(characters.id, characterGroupMembers.characterId))
+              .where(
+                  and(
+                      inArray(characterGroupMembers.groupId, groups.map((g) => g.id)),
+                      isNull(characters.deletedAt)
+                  )
+              )
         : [];
 
     const memberMap = buildMultiMap(members, (m) => m.groupId, (m) => m.characterId);

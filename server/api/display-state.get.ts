@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { DisplayState } from '../db/schema';
 import {
     adventures,
@@ -58,8 +58,14 @@ async function resolveActiveCharacters(db: Db, ids: string[]) {
         db
             .select()
             .from(characterImages)
-            .where(and(inArray(characterImages.characterId, ids), eq(characterImages.isProfile, true))),
-        db.select().from(characters).where(inArray(characters.id, ids)),
+            .where(
+                and(
+                    inArray(characterImages.characterId, ids),
+                    eq(characterImages.isProfile, true),
+                    isNull(characterImages.deletedAt)
+                )
+            ),
+        db.select().from(characters).where(and(inArray(characters.id, ids), isNull(characters.deletedAt))),
     ]);
 
     const profileImageByCharacterId = Object.fromEntries(
@@ -77,7 +83,10 @@ async function resolveActiveCharacters(db: Db, ids: string[]) {
 
 async function resolveActiveItems(db: Db, itemIds: string[]) {
     if (!itemIds.length) return [];
-    const rows = await db.select().from(itemsTable).where(inArray(itemsTable.id, itemIds));
+    const rows = await db
+        .select()
+        .from(itemsTable)
+        .where(and(inArray(itemsTable.id, itemIds), isNull(itemsTable.deletedAt)));
     return rows.map((item) => ({
         ...item,
         url: item.storagePath ? getPublicUrl(item.storagePath) : null,
@@ -86,7 +95,9 @@ async function resolveActiveItems(db: Db, itemIds: string[]) {
 
 async function resolveSelectedBackground(db: Db, backgroundId: string | null) {
     if (!backgroundId) return null;
-    const [bg] = await db.select().from(backgrounds).where(eq(backgrounds.id, backgroundId)).limit(1);
+    const [bg] = await db.select().from(backgrounds)
+        .where(and(eq(backgrounds.id, backgroundId), isNull(backgrounds.deletedAt)))
+        .limit(1);
     if (!bg) return null;
     return {
         ...bg,
@@ -99,12 +110,15 @@ async function resolveTrackingCards(db: Db, adventureId: string) {
     const cards = await db
         .select()
         .from(trackingCards)
-        .where(eq(trackingCards.adventureId, adventureId))
+        .where(and(eq(trackingCards.adventureId, adventureId), isNull(trackingCards.deletedAt)))
         .orderBy(trackingCards.sortOrder, trackingCards.createdAt);
 
     const cardCharacterIds = cards.map((c) => c.characterId).filter((id): id is string => !!id);
     const cardCharacters = cardCharacterIds.length
-        ? await db.select().from(characters).where(inArray(characters.id, cardCharacterIds))
+        ? await db
+              .select()
+              .from(characters)
+              .where(and(inArray(characters.id, cardCharacterIds), isNull(characters.deletedAt)))
         : [];
     const cardCharacterById = Object.fromEntries(cardCharacters.map((c) => [c.id, c]));
 
@@ -128,19 +142,23 @@ export default defineEventHandler(async () => {
         .select({ adventure: adventures, system: systems })
         .from(adventures)
         .innerJoin(systems, eq(adventures.systemId, systems.id))
-        .where(eq(adventures.id, adventureId))
+        .where(and(eq(adventures.id, adventureId), isNull(adventures.deletedAt)))
         .limit(1);
     if (!adventureRow) return emptyDisplayResponse(state);
 
-    const ids = state.activeCharacterIds ?? [];
-    const itemIds = state.activeItemIds ?? [];
+    const storedIds = state.activeCharacterIds ?? [];
+    const storedItemIds = state.activeItemIds ?? [];
 
     const [activeCharacters, activeItems, selectedBackground, enrichedTrackingCards] = await Promise.all([
-        resolveActiveCharacters(db, ids),
-        resolveActiveItems(db, itemIds),
+        resolveActiveCharacters(db, storedIds),
+        resolveActiveItems(db, storedItemIds),
         resolveSelectedBackground(db, state.selectedBackgroundId),
         resolveTrackingCards(db, adventureId),
     ]);
+
+    // Soft-deleted characters/items drop out of the active lists too.
+    const ids = activeCharacters.map((c) => c.id);
+    const itemIds = activeItems.map((i) => i.id);
 
     return {
         activeAdventureId: adventureId,

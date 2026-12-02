@@ -1,5 +1,5 @@
-import { eq } from 'drizzle-orm';
-import { trackingCards, useDb } from '../db';
+import { and, eq, isNull } from 'drizzle-orm';
+import { characters, trackingCards, useDb } from '../db';
 
 export default defineEventHandler(async (event) => {
     const query = getQuery(event);
@@ -10,8 +10,13 @@ export default defineEventHandler(async (event) => {
     const cards = await db
         .select()
         .from(trackingCards)
-        .where(eq(trackingCards.adventureId, adventureId))
+        .where(and(eq(trackingCards.adventureId, adventureId), isNull(trackingCards.deletedAt)))
         .orderBy(trackingCards.sortOrder, trackingCards.createdAt);
 
-    return { trackingCards: cards };
+    const deletedCharacters = await deletedIds(characters, adventureId);
+    return {
+        trackingCards: cards.map((card) =>
+            card.characterId && deletedCharacters.has(card.characterId) ? { ...card, characterId: null } : card
+        ),
+    };
 });
