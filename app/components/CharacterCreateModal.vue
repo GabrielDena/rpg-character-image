@@ -25,6 +25,8 @@ const props = defineProps<{
     character?: CharacterWithUrl | null;
     playbookLabel?: string | null;
     groups?: CharacterGroup[];
+    /** Phone view for a player: full-screen, and no type/groups/delete. */
+    playerMode?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -347,10 +349,10 @@ async function editCharacter() {
             method: 'PATCH',
             body: {
                 name,
-                type: formType.value,
+                // The server rejects type/groups from players, so they aren't sent in player mode.
+                ...(props.playerMode ? {} : { type: formType.value, groupIds: formGroupIds.value }),
                 playbook: formPlaybook.value.trim() || null,
                 description: formDescription.value.trim() || null,
-                groupIds: formGroupIds.value,
             },
         });
         await uploadAvatarAndImages(props.character.id);
@@ -373,7 +375,8 @@ async function editCharacter() {
     <UModal
         :open="open"
         :title="isEditing ? 'Edit Character' : 'New Character'"
-        :ui="{ content: 'sm:max-w-lg' }"
+        :fullscreen="playerMode"
+        :ui="{ content: playerMode ? '' : 'sm:max-w-lg' }"
         :content="{ onOpenAutoFocus: (e: Event) => e.preventDefault() }"
         @update:open="emit('update:open', $event)"
     >
@@ -392,7 +395,10 @@ async function editCharacter() {
                 </UFormField>
 
                 <!-- Type -->
-                <UFormField label="Type">
+                <UFormField
+                    v-if="!playerMode"
+                    label="Type"
+                >
                     <div class="flex gap-2">
                         <button
                             class="flex-1 rounded-lg border px-4 py-2 text-sm font-medium transition-colors"
@@ -428,7 +434,10 @@ async function editCharacter() {
                 </UFormField>
 
                 <!-- Groups -->
-                <UFormField label="Groups">
+                <UFormField
+                    v-if="!playerMode"
+                    label="Groups"
+                >
                     <GroupSelect
                         v-model="formGroupIds"
                         :groups="allGroups"
@@ -442,6 +451,7 @@ async function editCharacter() {
                         v-model="formDescription"
                         placeholder="Optional description or notes"
                         :rows="3"
+                        :class="{ 'w-full': playerMode }"
                     />
                 </UFormField>
 
@@ -654,9 +664,12 @@ async function editCharacter() {
         </template>
 
         <template #footer>
-            <div class="flex items-center justify-between gap-2">
+            <div
+                class="flex items-center justify-between gap-2"
+                :class="{ 'w-full': playerMode }"
+            >
                 <UButton
-                    v-if="isEditing"
+                    v-if="isEditing && !playerMode"
                     color="error"
                     variant="ghost"
                     leading-icon="i-heroicons-trash"

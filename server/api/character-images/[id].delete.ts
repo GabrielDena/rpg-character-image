@@ -7,7 +7,12 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id');
     if (!id) throw createError({ statusCode: 400, message: 'id is required' });
 
-    const rows = await useDb().delete(characterImages).where(eq(characterImages.id, id)).returning();
+    const db = useDb();
+    const existing = (await db.select().from(characterImages).where(eq(characterImages.id, id)))[0];
+    if (!existing) throw createError({ statusCode: 404, message: 'Image not found' });
+    await assertCharacterAccess(event, existing.characterId);
+
+    const rows = await db.delete(characterImages).where(eq(characterImages.id, id)).returning();
     const image = rows[0];
     if (!image) throw createError({ statusCode: 404, message: 'Image not found' });
 

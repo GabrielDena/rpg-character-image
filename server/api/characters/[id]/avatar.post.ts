@@ -6,11 +6,12 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id');
     if (!id) throw createError({ statusCode: 400, message: 'id is required' });
 
+    await assertCharacterAccess(event, id);
+
     const formData = await readFormDataOrThrow(event);
 
     const fileField = findField(formData, 'file');
-    const adventureId = fieldText(formData, 'adventureId');
-    const systemId = fieldText(formData, 'systemId');
+    const { adventureId, systemId } = storageScope(event, formData);
 
     if (!fileField?.data || !adventureId || !systemId) {
         throw createError({ statusCode: 400, message: 'Missing required fields' });

@@ -123,7 +123,11 @@ watch(
     async () => {
         if (isSaving.value || !activeAdventureId.value) return;
         try {
-            const state = await $fetch<DisplayStateResponse>('/api/display-state');
+            const adventureId = activeAdventureId.value;
+            const [state] = await Promise.all([
+                $fetch<DisplayStateResponse>('/api/display-state'),
+                fetchCharacters(adventureId),
+            ]);
             applyDisplayState(state);
             activeCharacterIds.value = state.activeCharacterIds;
             activeCharacters.value = state.activeCharacters;
@@ -168,8 +172,9 @@ onMounted(async () => {
         <USkeleton v-if="loadingState" />
         <template v-else>
             <!-- Header -->
-            <div class="shrink-0 border-b border-gray-800 bg-gray-900 px-4 py-3">
+            <div class="flex shrink-0 items-center justify-between gap-3 border-b border-gray-800 bg-gray-900 px-4 py-3">
                 <h1 class="text-base font-semibold text-gray-100">Session</h1>
+                <SessionRoom :adventure-id="activeAdventureId" />
             </div>
 
             <div class="flex min-h-0 flex-1 flex-col gap-3 p-4">

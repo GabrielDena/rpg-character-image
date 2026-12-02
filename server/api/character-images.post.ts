@@ -1,3 +1,4 @@
+import type { CharacterUpdatedPayload } from '#shared/types/sync';
 import { eq } from 'drizzle-orm';
 import { characterImages, useDb } from '../db';
 
@@ -6,13 +7,14 @@ export default defineEventHandler(async (event) => {
 
     const fileField = findField(formData, 'file');
     const characterId = fieldText(formData, 'characterId');
-    const adventureId = fieldText(formData, 'adventureId');
-    const systemId = fieldText(formData, 'systemId');
+    const { adventureId, systemId } = storageScope(event, formData);
     const isProfileStr = fieldText(formData, 'isProfile');
 
     if (!fileField?.data || !characterId || !adventureId || !systemId) {
         throw createError({ statusCode: 400, message: 'Missing required fields' });
     }
+
+    await assertCharacterAccess(event, characterId);
 
     const isProfile = isProfileStr === 'true';
     const filename = `${Date.now()}-${fileField.filename ?? 'image'}`;
@@ -34,6 +36,9 @@ export default defineEventHandler(async (event) => {
         .returning();
     const image = rows[0];
     if (!image) throw createError({ statusCode: 500, message: 'Failed to create record' });
+
+    const payload: CharacterUpdatedPayload = { type: 'character-updated', data: { characterId } };
+    broadcast(payload);
 
     return { image };
 });

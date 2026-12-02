@@ -15,8 +15,14 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id');
     if (!id) throw createError({ statusCode: 400, message: 'id is required' });
 
+    await assertCharacterAccess(event, id);
+
     const body = await readBody(event);
     const { groupIds, ...fields } = parseOrThrow(bodySchema, body);
+    // Players can edit their sheet, but not promote/demote the character or reshuffle groups.
+    if (event.context.auth?.role === 'player' && (fields.type !== undefined || groupIds !== undefined)) {
+        throw createError({ statusCode: 403, message: 'Forbidden' });
+    }
 
     const db = useDb();
     const alive = and(eq(characters.id, id), isNull(characters.deletedAt));

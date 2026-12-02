@@ -7,6 +7,8 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 400, message: 'characterId is required' });
     }
 
+    await assertCharacterAccess(event, characterId);
+
     const db = useDb();
     const rows = await db
         .select()

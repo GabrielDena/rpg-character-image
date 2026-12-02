@@ -2,16 +2,21 @@ import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { characterGroupMembers, characterGroups, characters, useDb } from '../db';
 
 export default defineEventHandler(async (event) => {
-    const { adventureId } = getQuery(event);
+    const auth = event.context.auth;
+    const query = getQuery(event);
+    // Players are pinned to their room's adventure and only see its PCs.
+    const adventureId = auth?.role === 'player' ? auth.adventureId : query.adventureId;
     if (!adventureId || typeof adventureId !== 'string') {
         throw createError({ statusCode: 400, message: 'adventureId is required' });
     }
+    const filters = [eq(characters.adventureId, adventureId), isNull(characters.deletedAt)];
+    if (auth?.role === 'player') filters.push(eq(characters.type, 'pc'));
 
     const db = useDb();
     const rows = await db
         .select()
         .from(characters)
-        .where(and(eq(characters.adventureId, adventureId), isNull(characters.deletedAt)))
+        .where(and(...filters))
         .orderBy(asc(characters.createdAt));
 
     const members = rows.length
@@ -19,12 +24,7 @@ export default defineEventHandler(async (event) => {
               .select({ characterId: characterGroupMembers.characterId, groupId: characterGroupMembers.groupId })
               .from(characterGroupMembers)
               .innerJoin(characterGroups, eq(characterGroups.id, characterGroupMembers.groupId))
-              .where(
-                  and(
-                      inArray(characterGroupMembers.characterId, rows.map((c) => c.id)),
-                      isNull(characterGroups.deletedAt)
-                  )
-              )
+              .where(inArray(characterGroupMembers.characterId, rows.map((c) => c.id)))
         : [];
 
     const groupMap = buildMultiMap(members, (m) => m.characterId, (m) => m.groupId);

@@ -1,5 +1,5 @@
 import type { CharacterUpdatedPayload } from '#shared/types/sync';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { characterImages, useDb } from '../../../db';
 
@@ -14,6 +14,8 @@ export default defineEventHandler(async (event) => {
     const body = await readBody(event);
     const { characterId } = parseOrThrow(bodySchema, body);
 
+    await assertCharacterAccess(event, characterId);
+
     const db = useDb();
 
     await db
@@ -24,7 +26,7 @@ export default defineEventHandler(async (event) => {
     const rows = await db
         .update(characterImages)
         .set({ isProfile: true })
-        .where(eq(characterImages.id, id))
+        .where(and(eq(characterImages.id, id), eq(characterImages.characterId, characterId)))
         .returning();
     const image = rows[0];
     if (!image) throw createError({ statusCode: 404, message: 'Image not found' });

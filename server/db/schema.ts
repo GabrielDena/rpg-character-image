@@ -45,7 +45,6 @@ export const locations = pgTable('locations', {
         .references(() => adventures.id, { onDelete: 'cascade' }),
     name: varchar('name', { length: 255 }).notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-    deletedAt: timestamp('deleted_at'),
 }, (t) => [
         index('locations_adventure_id_idx').on(t.adventureId),
 ]);
@@ -60,7 +59,6 @@ export const backgrounds = pgTable('backgrounds', {
     storagePath: text('storage_path').notNull(),
     altStoragePath: text('alt_storage_path'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-    deletedAt: timestamp('deleted_at'),
 }, (t) => [
         index('backgrounds_adventure_id_idx').on(t.adventureId),
 ]);
@@ -89,7 +87,6 @@ export const characterImages = pgTable('character_images', {
     storagePath: text('storage_path').notNull(),
     isProfile: boolean('is_profile').default(false).notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-    deletedAt: timestamp('deleted_at'),
 }, (t) => [
         index('character_images_character_id_idx').on(t.characterId),
 ]);
@@ -138,7 +135,6 @@ export const savedScenes = pgTable('saved_scenes', {
     tableSideSeats: integer('table_side_seats').default(0).notNull(),
     useAltBackground: boolean('use_alt_background').default(false).notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-    deletedAt: timestamp('deleted_at'),
 }, (t) => [
         index('saved_scenes_adventure_id_idx').on(t.adventureId),
 ]);
@@ -173,7 +169,6 @@ export const itemCategories = pgTable('item_categories', {
         .references(() => adventures.id, { onDelete: 'cascade' }),
     name: varchar('name', { length: 255 }).notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-    deletedAt: timestamp('deleted_at'),
 }, (t) => [
         index('item_categories_adventure_id_idx').on(t.adventureId),
 ]);
@@ -188,7 +183,6 @@ export const items = pgTable('items', {
     description: text('description'),
     storagePath: text('storage_path'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-    deletedAt: timestamp('deleted_at'),
 }, (t) => [
         index('items_adventure_id_idx').on(t.adventureId),
 ]);
@@ -206,7 +200,6 @@ export const characterGroups = pgTable('character_groups', {
         .references(() => adventures.id, { onDelete: 'cascade' }),
     name: varchar('name', { length: 255 }).notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-    deletedAt: timestamp('deleted_at'),
 }, (t) => [
         index('character_groups_adventure_id_idx').on(t.adventureId),
 ]);
@@ -237,10 +230,24 @@ export const trackingCards = pgTable('tracking_cards', {
     characterId: uuid('character_id').references(() => characters.id, { onDelete: 'set null' }),
     sortOrder: integer('sort_order').default(0).notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-    deletedAt: timestamp('deleted_at'),
 }, (t) => [
         index('tracking_cards_adventure_id_idx').on(t.adventureId),
 ]);
 
 export type TrackingCard = typeof trackingCards.$inferSelect;
 export type NewTrackingCard = typeof trackingCards.$inferInsert;
+
+/** A join room the DM opens so players can pick a character on their phones. Closed rooms keep their row. */
+export const rooms = pgTable('rooms', {
+    id: uuid('id').defaultRandom().primaryKey(),
+    code: varchar('code', { length: 8 }).notNull().unique(),
+    adventureId: uuid('adventure_id')
+        .notNull()
+        .references(() => adventures.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    closedAt: timestamp('closed_at'),
+}, (t) => [
+        index('rooms_adventure_id_idx').on(t.adventureId),
+]);
+
+export type Room = typeof rooms.$inferSelect;
