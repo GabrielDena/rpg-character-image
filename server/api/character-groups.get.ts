@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
     const groups = await db
         .select()
         .from(characterGroups)
-        .where(and(eq(characterGroups.adventureId, adventureId), isNull(characterGroups.deletedAt)))
+        .where(eq(characterGroups.adventureId, adventureId))
         .orderBy(asc(characterGroups.createdAt));
 
     const members = groups.length

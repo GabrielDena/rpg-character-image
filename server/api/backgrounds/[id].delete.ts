@@ -1,19 +1,20 @@
 import type { AdventurePayload } from '#shared/types/sync';
-import { and, eq, isNull } from 'drizzle-orm';
-import { backgrounds, useDb } from '../../db';
+import { eq } from 'drizzle-orm';
+import { backgrounds, useDb, displayState } from '../../db';
 
-/** Soft delete: the row (and any files it points to) is kept, just hidden from every read. */
+/** Hard delete: the row goes and so do its image files (main and alternate). */
 export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id');
     if (!id) throw createError({ statusCode: 400, message: 'id is required' });
 
-    const rows = await useDb()
-        .update(backgrounds)
-        .set({ deletedAt: new Date() })
-        .where(and(eq(backgrounds.id, id), isNull(backgrounds.deletedAt)))
-        .returning();
+    const db = useDb();
+    // display_state points at the selected background with no ON DELETE rule, so clear it first.
+    await db.update(displayState).set({ selectedBackgroundId: null }).where(eq(displayState.selectedBackgroundId, id));
+    const rows = await db.delete(backgrounds).where(eq(backgrounds.id, id)).returning();
     const row = rows[0];
     if (!row) throw createError({ statusCode: 404, message: 'Background not found' });
+
+    await removeFromStorage([row.storagePath, row.altStoragePath]);
 
     const payload: AdventurePayload = { type: 'adventure-updated', data: { activeAdventureId: row.adventureId } };
     broadcast(payload);

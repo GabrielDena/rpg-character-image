@@ -15,9 +15,10 @@ export async function uploadToStorage(
     if (error) throw createError({ statusCode: 500, message: error.message });
 }
 
-/** Removes files from the storage bucket. Failures are ignored (best-effort cleanup). */
+/** Removes files from the storage bucket. Best-effort: a failure is logged, not thrown. */
 export async function removeFromStorage(storagePaths: (string | null | undefined)[]): Promise<void> {
     const paths = storagePaths.filter((p): p is string => !!p);
     if (!paths.length) return;
-    await supabaseAdmin().storage.from(STORAGE_BUCKET).remove(paths);
+    const { error } = await supabaseAdmin().storage.from(STORAGE_BUCKET).remove(paths);
+    if (error) console.warn('[storage] Could not remove files:', error.message, paths);
 }

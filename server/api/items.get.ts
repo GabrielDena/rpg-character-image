@@ -1,5 +1,5 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
-import { itemCategories, items, useDb } from '../db';
+import { asc, eq } from 'drizzle-orm';
+import { items, useDb } from '../db';
 
 export default defineEventHandler(async (event) => {
     const { adventureId } = getQuery(event);
@@ -11,13 +11,8 @@ export default defineEventHandler(async (event) => {
     const rows = await db
         .select()
         .from(items)
-        .where(and(eq(items.adventureId, adventureId), isNull(items.deletedAt)))
+        .where(eq(items.adventureId, adventureId))
         .orderBy(asc(items.name));
 
-    const deletedCategories = await deletedIds(itemCategories, adventureId);
-    return {
-        items: rows.map((item) =>
-            toItemWithUrl(item.categoryId && deletedCategories.has(item.categoryId) ? { ...item, categoryId: null } : item)
-        ),
-    };
+    return { items: rows.map(toItemWithUrl) };
 });

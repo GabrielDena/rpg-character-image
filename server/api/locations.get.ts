@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { locations, useDb } from '../db';
 
 export default defineEventHandler(async (event) => {
@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
     const rows = await db
         .select()
         .from(locations)
-        .where(and(eq(locations.adventureId, adventureId), isNull(locations.deletedAt)))
+        .where(eq(locations.adventureId, adventureId))
         .orderBy(asc(locations.name));
 
     return { locations: rows };

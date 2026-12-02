@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { characterImages, useDb } from '../db';
 
 export default defineEventHandler(async (event) => {
@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
     const rows = await db
         .select()
         .from(characterImages)
-        .where(and(eq(characterImages.characterId, characterId), isNull(characterImages.deletedAt)))
+        .where(eq(characterImages.characterId, characterId))
         .orderBy(asc(characterImages.createdAt));
 
     if (rows.length === 0) return { images: [] };

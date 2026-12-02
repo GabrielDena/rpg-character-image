@@ -58,13 +58,7 @@ async function resolveActiveCharacters(db: Db, ids: string[]) {
         db
             .select()
             .from(characterImages)
-            .where(
-                and(
-                    inArray(characterImages.characterId, ids),
-                    eq(characterImages.isProfile, true),
-                    isNull(characterImages.deletedAt)
-                )
-            ),
+            .where(and(inArray(characterImages.characterId, ids), eq(characterImages.isProfile, true))),
         db.select().from(characters).where(and(inArray(characters.id, ids), isNull(characters.deletedAt))),
     ]);
 
@@ -86,7 +80,7 @@ async function resolveActiveItems(db: Db, itemIds: string[]) {
     const rows = await db
         .select()
         .from(itemsTable)
-        .where(and(inArray(itemsTable.id, itemIds), isNull(itemsTable.deletedAt)));
+        .where(inArray(itemsTable.id, itemIds));
     return rows.map((item) => ({
         ...item,
         url: item.storagePath ? getPublicUrl(item.storagePath) : null,
@@ -96,7 +90,7 @@ async function resolveActiveItems(db: Db, itemIds: string[]) {
 async function resolveSelectedBackground(db: Db, backgroundId: string | null) {
     if (!backgroundId) return null;
     const [bg] = await db.select().from(backgrounds)
-        .where(and(eq(backgrounds.id, backgroundId), isNull(backgrounds.deletedAt)))
+        .where(eq(backgrounds.id, backgroundId))
         .limit(1);
     if (!bg) return null;
     return {
@@ -110,7 +104,7 @@ async function resolveTrackingCards(db: Db, adventureId: string) {
     const cards = await db
         .select()
         .from(trackingCards)
-        .where(and(eq(trackingCards.adventureId, adventureId), isNull(trackingCards.deletedAt)))
+        .where(eq(trackingCards.adventureId, adventureId))
         .orderBy(trackingCards.sortOrder, trackingCards.createdAt);
 
     const cardCharacterIds = cards.map((c) => c.characterId).filter((id): id is string => !!id);
