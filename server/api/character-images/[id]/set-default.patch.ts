@@ -5,7 +5,6 @@ import { characterImages, useDb } from '../../../db';
 
 const bodySchema = z.object({
     characterId: z.string().uuid(),
-    password: z.string(),
 });
 
 export default defineEventHandler(async (event) => {
@@ -13,8 +12,7 @@ export default defineEventHandler(async (event) => {
     if (!id) throw createError({ statusCode: 400, message: 'id is required' });
 
     const body = await readBody(event);
-    const { characterId, password } = parseOrThrow(bodySchema, body);
-    requireAuth(password);
+    const { characterId } = parseOrThrow(bodySchema, body);
 
     const db = useDb();
 

@@ -6,9 +6,6 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id');
     if (!id) throw createError({ statusCode: 400, message: 'id is required' });
 
-    const body = await readBody<{ password: string }>(event);
-    requireAuth(body?.password);
-
     const db = useDb();
     const rows = await db.delete(trackingCards).where(eq(trackingCards.id, id)).returning();
     if (!rows.length) throw createError({ statusCode: 404, message: 'Tracking card not found' });

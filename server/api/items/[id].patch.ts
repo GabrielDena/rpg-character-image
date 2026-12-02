@@ -14,15 +14,12 @@ export default defineEventHandler(async (event) => {
     const categoryIdRaw = fieldText(formData, 'categoryId');
     const categoryId = categoryIdRaw !== undefined ? categoryIdRaw || null : undefined;
     const clearImage = fieldText(formData, 'clearImage') === 'true';
-    const password = fieldText(formData, 'password');
     const systemId = fieldText(formData, 'systemId');
     const adventureId = fieldText(formData, 'adventureId');
 
-    if (!name || !password) {
+    if (!name) {
         throw createError({ statusCode: 400, message: 'Missing required fields' });
     }
-
-    requireAuth(password);
 
     const db = useDb();
     const existing = await db.select().from(items).where(eq(items.id, id));

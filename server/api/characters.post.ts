@@ -8,13 +8,11 @@ const bodySchema = z.object({
     playbook: z.string().max(255).optional(),
     description: z.string().max(2000).optional(),
     groupIds: z.array(z.string().uuid()).optional(),
-    password: z.string(),
 });
 
 export default defineEventHandler(async (event) => {
     const body = await readBody(event);
-    const { adventureId, name, type, playbook, description, groupIds, password } = parseOrThrow(bodySchema, body);
-    requireAuth(password);
+    const { adventureId, name, type, playbook, description, groupIds } = parseOrThrow(bodySchema, body);
 
     const db = useDb();
     const rows = await db

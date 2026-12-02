@@ -11,13 +11,11 @@ const bodySchema = z.object({
     tableSeats: z.number().int().min(1).default(4),
     tableSideSeats: z.number().int().min(0).default(0),
     useAltBackground: z.boolean().default(false),
-    password: z.string(),
 });
 
 export default defineEventHandler(async (event) => {
     const body = await readBody(event);
-    const { password, ...fields } = parseOrThrow(bodySchema, body);
-    requireAuth(password);
+    const fields = parseOrThrow(bodySchema, body);
 
     const db = useDb();
     const rows = await db.insert(savedScenes).values(fields).returning();

@@ -21,8 +21,12 @@ export default defineNuxtConfig({
     modules: ['@nuxt/ui', '@nuxt/eslint', '@pinia/nuxt', '@vueuse/nuxt'],
     css: ['~/assets/css/main.css'],
     runtimeConfig: {
-        supabaseUrl: process.env.SUPABASE_URL ?? '',
-        supabaseKey: process.env.SUPABASE_KEY ?? '',
+        // Public (browser-safe) Supabase config for the login client. The defaults are baked in at
+        // build time; override at runtime with NUXT_PUBLIC_SUPABASE_URL / NUXT_PUBLIC_SUPABASE_KEY.
+        public: {
+            supabaseUrl: process.env.SUPABASE_URL ?? '',
+            supabaseKey: process.env.SUPABASE_KEY ?? '',
+        },
     },
     routeRules: {
         '/**': {

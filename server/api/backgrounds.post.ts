@@ -8,14 +8,11 @@ export default defineEventHandler(async (event) => {
     const adventureId = fieldText(formData, 'adventureId');
     const systemId = fieldText(formData, 'systemId');
     const name = fieldText(formData, 'name')?.trim();
-    const password = fieldText(formData, 'password');
     const locationId = fieldText(formData, 'locationId') || null;
 
-    if (!fileField?.data || !adventureId || !systemId || !name || !password) {
+    if (!fileField?.data || !adventureId || !systemId || !name) {
         throw createError({ statusCode: 400, message: 'Missing required fields' });
     }
-
-    requireAuth(password);
 
     const ts = Date.now();
     const folder = `${systemId}/${adventureId}/backgrounds`;

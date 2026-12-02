@@ -17,7 +17,6 @@ const emit = defineEmits<{
 
 const isEditing = computed(() => !!props.card);
 
-const getPassword = usePassword();
 
 const saving = ref(false);
 
@@ -145,7 +144,6 @@ async function save() {
                         type: formType.value,
                         value: formValue.value,
                         characterId: formCharacterId.value,
-                        password: getPassword(),
                     },
                 },
             );
@@ -161,7 +159,6 @@ async function save() {
                         type: formType.value,
                         value: formValue.value,
                         characterId: formCharacterId.value,
-                        password: getPassword(),
                     },
                 },
             );

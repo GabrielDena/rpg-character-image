@@ -7,7 +7,6 @@ const fetchMock = vi.fn();
 
 vi.stubGlobal('ref', ref);
 vi.stubGlobal('computed', computed);
-vi.stubGlobal('usePassword', () => () => 'secret');
 vi.stubGlobal('$fetch', fetchMock);
 
 function setup(assignments: (string | null)[]) {
@@ -49,7 +48,7 @@ describe('useSeatInteraction', () => {
         await s.settled();
         expect(fetchMock).toHaveBeenCalledWith('/api/display-state', {
             method: 'PATCH',
-            body: { seatAssignments: [null, 'b', 'a'], password: 'secret' },
+            body: { seatAssignments: [null, 'b', 'a'] },
         });
         expect(s.selectedSeatIndex.value).toBeNull();
     });

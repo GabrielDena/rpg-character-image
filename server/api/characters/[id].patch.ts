@@ -9,7 +9,6 @@ const bodySchema = z.object({
     playbook: z.string().max(255).nullable().optional(),
     description: z.string().max(2000).nullable().optional(),
     groupIds: z.array(z.string().uuid()).optional(),
-    password: z.string(),
 });
 
 export default defineEventHandler(async (event) => {
@@ -17,8 +16,7 @@ export default defineEventHandler(async (event) => {
     if (!id) throw createError({ statusCode: 400, message: 'id is required' });
 
     const body = await readBody(event);
-    const { password, groupIds, ...fields } = parseOrThrow(bodySchema, body);
-    requireAuth(password);
+    const { groupIds, ...fields } = parseOrThrow(bodySchema, body);
 
     const db = useDb();
     const rows = await db.update(characters).set(fields).where(eq(characters.id, id)).returning();

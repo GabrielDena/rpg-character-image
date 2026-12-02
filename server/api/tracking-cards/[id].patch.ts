@@ -9,7 +9,6 @@ const bodySchema = z.object({
     value: z.number().nullable().optional(),
     characterId: z.string().uuid().nullable().optional(),
     sortOrder: z.number().int().optional(),
-    password: z.string(),
 });
 
 export default defineEventHandler(async (event) => {
@@ -17,8 +16,7 @@ export default defineEventHandler(async (event) => {
     if (!id) throw createError({ statusCode: 400, message: 'id is required' });
 
     const body = await readBody(event);
-    const { password, ...fields } = parseOrThrow(bodySchema, body);
-    requireAuth(password);
+    const fields = parseOrThrow(bodySchema, body);
 
     const patch: Partial<typeof trackingCards.$inferInsert> = {};
     if ('title' in fields && fields.title) patch.title = fields.title;

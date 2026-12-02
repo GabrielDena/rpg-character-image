@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { System } from '#shared/types/models';
 
-const isAuthenticated = ref(false);
+const { signOut } = useAuth();
 const showModal = ref(false);
 
 const systemsList = ref<System[]>([]);
@@ -21,38 +21,32 @@ async function fetchSystems() {
     }
 }
 
-function onAuthenticated() {
-    isAuthenticated.value = true;
-    fetchSystems();
-}
-
-onMounted(() => {
-    isAuthenticated.value = !!localStorage.getItem('app_password');
-    if (isAuthenticated.value) fetchSystems();
-});
+onMounted(fetchSystems);
 </script>
 
 <template>
-    <PasswordGate
-        v-if="!isAuthenticated"
-        @authenticated="onAuthenticated"
-    />
-
-    <div
-        v-else
-        class="flex h-full flex-col"
-    >
+    <div class="flex h-full flex-col">
         <!-- Header -->
         <div class="shrink-0 border-b border-gray-800 bg-gray-900 px-4 py-3">
             <div class="flex items-center justify-between">
                 <h1 class="text-base font-semibold text-gray-100">Systems</h1>
-                <UButton
-                    size="sm"
-                    leading-icon="i-heroicons-plus"
-                    @click="void (showModal = true)"
-                >
-                    New System
-                </UButton>
+                <div class="flex items-center gap-2">
+                    <UButton
+                        size="sm"
+                        leading-icon="i-heroicons-plus"
+                        @click="void (showModal = true)"
+                    >
+                        New System
+                    </UButton>
+                    <UButton
+                        size="sm"
+                        color="neutral"
+                        variant="ghost"
+                        icon="i-heroicons-arrow-right-start-on-rectangle"
+                        aria-label="Sign out"
+                        @click="signOut"
+                    />
+                </div>
             </div>
         </div>
 

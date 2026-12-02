@@ -1,11 +1,10 @@
 /** Helpers for PATCHing `/api/display-state` from the session page. */
 export function useDisplayPatch() {
-    const getPassword = usePassword();
 
     async function patchDisplayState(fields: Record<string, unknown>) {
         await $fetch('/api/display-state', {
             method: 'PATCH',
-            body: { ...fields, password: getPassword() },
+            body: { ...fields },
         });
     }
 

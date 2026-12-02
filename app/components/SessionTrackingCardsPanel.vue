@@ -28,7 +28,6 @@ function toggleHidden(id: string) {
     emit('updateHidden', next);
 }
 
-const getPassword = usePassword();
 
 const toast = useToast();
 const store = useAppStore();
@@ -94,7 +93,6 @@ async function deleteCard(card: TrackingCard) {
     try {
         await $fetch(`/api/tracking-cards/${card.id}`, {
             method: 'DELETE',
-            body: { password: getPassword() },
         });
         cards.value = cards.value.filter((c) => c.id !== card.id);
     } catch (e: unknown) {

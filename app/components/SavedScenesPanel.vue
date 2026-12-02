@@ -30,7 +30,6 @@ const showDeleteAllModal = ref(false);
 const showDetailModal = ref(false);
 const selectedScene = ref<SavedScene | null>(null);
 
-const getPassword = usePassword();
 
 async function loadScenes() {
     loading.value = true;
@@ -70,7 +69,6 @@ async function saveCurrentScene() {
                 tableShape: props.tableShape,
                 tableSeats: props.tableSeats,
                 tableSideSeats: props.tableSideSeats,
-                password: getPassword(),
             },
         });
         scenes.value.push(scene);
@@ -90,7 +88,7 @@ async function onSceneSaved(updated: SavedScene) {
     try {
         const { scene } = await $fetch<{ scene: SavedScene }>(`/api/saved-scenes/${updated.id}`, {
             method: 'PATCH',
-            body: { name: updated.name, password: getPassword() },
+            body: { name: updated.name },
         });
         const idx = scenes.value.findIndex((s) => s.id === scene.id);
         if (idx !== -1) scenes.value[idx] = scene;
@@ -112,7 +110,6 @@ async function onSceneOverridden(updated: SavedScene) {
                 tableShape: props.tableShape,
                 tableSeats: props.tableSeats,
                 tableSideSeats: props.tableSideSeats,
-                password: getPassword(),
             },
         });
         const idx = scenes.value.findIndex((s) => s.id === scene.id);
@@ -127,7 +124,6 @@ async function onSceneDeleted(id: string) {
     try {
         await $fetch(`/api/saved-scenes/${id}`, {
             method: 'DELETE',
-            body: { password: getPassword() },
         });
         scenes.value = scenes.value.filter((s) => s.id !== id);
     } catch {
@@ -145,7 +141,7 @@ async function deleteAllScenes() {
     try {
         await $fetch('/api/saved-scenes', {
             method: 'DELETE',
-            body: { adventureId: props.adventureId, password: getPassword() },
+            body: { adventureId: props.adventureId },
         });
         scenes.value = [];
         showDeleteAllModal.value = false;

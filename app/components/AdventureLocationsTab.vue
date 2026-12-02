@@ -28,7 +28,6 @@ const filtered = computed(() => {
     return props.locations.filter((l) => l.name.toLowerCase().includes(q));
 });
 
-const getPassword = usePassword();
 
 async function addLocation() {
     const name = newName.value.trim();
@@ -36,7 +35,7 @@ async function addLocation() {
     try {
         const { location } = await $fetch<{ location: Location }>('/api/locations', {
             method: 'POST',
-            body: { name, adventureId: props.adventureId, password: getPassword() },
+            body: { name, adventureId: props.adventureId },
         });
         emit('location-added', location);
         newName.value = '';
@@ -67,7 +66,7 @@ async function saveEdit(loc: Location) {
     try {
         const { location } = await $fetch<{ location: Location }>(`/api/locations/${loc.id}`, {
             method: 'PATCH',
-            body: { name, password: getPassword() },
+            body: { name },
         });
         emit('location-updated', location);
         editingId.value = null;
@@ -80,7 +79,6 @@ async function deleteLocation(loc: Location) {
     try {
         await $fetch(`/api/locations/${loc.id}`, {
             method: 'DELETE',
-            body: { password: getPassword() },
         });
         emit('location-deleted', loc.id);
         toast.add({ title: 'Location deleted', color: 'success' });

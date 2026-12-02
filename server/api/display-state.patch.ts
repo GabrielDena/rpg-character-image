@@ -25,12 +25,10 @@ const bodySchema = z.object({
     hiddenCharacterIds: z.array(uuid).optional(),
     hiddenTrackingCardIds: z.array(uuid).optional(),
     withTransition: z.boolean().optional(),
-    password: z.string(),
 });
 
 export default defineEventHandler(async (event) => {
-    const { password, withTransition, ...fields } = parseOrThrow(bodySchema, await readBody(event));
-    requireAuth(password);
+    const { withTransition, ...fields } = parseOrThrow(bodySchema, await readBody(event));
 
     // Only fields the client actually sent (JSON has no `undefined`, so absent = not sent).
     const sentFields = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));

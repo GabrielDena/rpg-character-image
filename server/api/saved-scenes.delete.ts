@@ -4,12 +4,10 @@ import { savedScenes, useDb } from '../db';
 
 const bodySchema = z.object({
     adventureId: z.string().uuid(),
-    password: z.string(),
 });
 
 export default defineEventHandler(async (event) => {
-    const { adventureId, password } = parseOrThrow(bodySchema, await readBody(event));
-    requireAuth(password);
+    const { adventureId } = parseOrThrow(bodySchema, await readBody(event));
 
     const db = useDb();
     await db.delete(savedScenes).where(eq(savedScenes.adventureId, adventureId));

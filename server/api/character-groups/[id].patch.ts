@@ -4,7 +4,6 @@ import { characterGroups, useDb } from '../../db';
 
 const bodySchema = z.object({
     name: z.string().min(1).max(255),
-    password: z.string(),
 });
 
 export default defineEventHandler(async (event) => {
@@ -12,8 +11,7 @@ export default defineEventHandler(async (event) => {
     if (!id) throw createError({ statusCode: 400, message: 'id is required' });
 
     const body = await readBody(event);
-    const { name, password } = parseOrThrow(bodySchema, body);
-    requireAuth(password);
+    const { name } = parseOrThrow(bodySchema, body);
 
     const db = useDb();
     const rows = await db

@@ -11,13 +11,10 @@ export default defineEventHandler(async (event) => {
     const fileField = findField(formData, 'file');
     const adventureId = fieldText(formData, 'adventureId');
     const systemId = fieldText(formData, 'systemId');
-    const password = fieldText(formData, 'password');
 
-    if (!fileField?.data || !adventureId || !systemId || !password) {
+    if (!fileField?.data || !adventureId || !systemId) {
         throw createError({ statusCode: 400, message: 'Missing required fields' });
     }
-
-    requireAuth(password);
 
     const storagePath = `${systemId}/${adventureId}/characters/${id}/avatar.jpg`;
 

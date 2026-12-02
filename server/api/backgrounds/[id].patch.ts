@@ -8,18 +8,15 @@ export default defineEventHandler(async (event) => {
     const formData = await readFormDataOrThrow(event);
 
     const name = fieldText(formData, 'name')?.trim();
-    const password = fieldText(formData, 'password');
     const locationIdRaw = fieldText(formData, 'locationId');
     const locationId = locationIdRaw === '' ? null : (locationIdRaw ?? null);
     const fileField = findField(formData, 'file');
     const altFileField = findField(formData, 'altFile');
     const clearAlt = fieldText(formData, 'clearAlt') === 'true';
 
-    if (!name || !password) {
+    if (!name) {
         throw createError({ statusCode: 400, message: 'Missing required fields' });
     }
-
-    requireAuth(password);
 
     const db = useDb();
 

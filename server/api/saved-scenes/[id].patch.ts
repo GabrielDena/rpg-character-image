@@ -4,7 +4,6 @@ import { savedScenes, useDb } from '../../db';
 
 const bodySchema = z.object({
     name: z.string().min(1).max(255),
-    password: z.string(),
     characterIds: z.array(z.string()).optional(),
     backgroundId: z.string().nullable().optional(),
     useAltBackground: z.boolean().optional(),
@@ -20,7 +19,6 @@ export default defineEventHandler(async (event) => {
 
     const body = await readBody(event);
     const {
-        password,
         name,
         characterIds,
         backgroundId,
@@ -30,7 +28,6 @@ export default defineEventHandler(async (event) => {
         tableSeats,
         tableSideSeats,
     } = parseOrThrow(bodySchema, body);
-    requireAuth(password);
 
     const db = useDb();
     const rows = await db

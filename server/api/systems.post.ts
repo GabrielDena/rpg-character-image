@@ -4,14 +4,11 @@ import { systems, useDb } from '../db';
 const bodySchema = z.object({
     name: z.string().min(1, 'Name is required').max(255),
     description: z.string().max(1000).optional(),
-    password: z.string(),
 });
 
 export default defineEventHandler(async (event) => {
     const body = await readBody(event);
-    const { name, description, password } = parseOrThrow(bodySchema, body);
-
-    requireAuth(password);
+    const { name, description } = parseOrThrow(bodySchema, body);
 
     const db = useDb();
     const rows = await db.insert(systems).values({ name, description }).returning();

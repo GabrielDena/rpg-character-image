@@ -9,13 +9,10 @@ export default defineEventHandler(async (event) => {
     const name = fieldText(formData, 'name')?.trim();
     const description = fieldText(formData, 'description')?.trim() || null;
     const categoryId = fieldText(formData, 'categoryId') || null;
-    const password = fieldText(formData, 'password');
 
-    if (!adventureId || !systemId || !name || !password) {
+    if (!adventureId || !systemId || !name) {
         throw createError({ statusCode: 400, message: 'Missing required fields' });
     }
-
-    requireAuth(password);
 
     let storagePath: string | null = null;
     if (fileField?.data) {

@@ -8,13 +8,11 @@ const bodySchema = z.object({
     type: z.enum(['clue', 'juice', 'tag', 'status', 'score']),
     value: z.number().nullable().optional(),
     characterId: z.string().uuid().nullable().optional(),
-    password: z.string(),
 });
 
 export default defineEventHandler(async (event) => {
     const body = await readBody(event);
-    const { adventureId, title, type, value, characterId, password } = parseOrThrow(bodySchema, body);
-    requireAuth(password);
+    const { adventureId, title, type, value, characterId } = parseOrThrow(bodySchema, body);
 
     const db = useDb();
     const rows = await db

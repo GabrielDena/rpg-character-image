@@ -14,7 +14,6 @@ const formDescription = ref('');
 const creating = ref(false);
 const createError = ref<string | null>(null);
 
-const getPassword = usePassword();
 
 watch(
     () => props.open,
@@ -38,7 +37,6 @@ async function createSystem() {
             body: {
                 name,
                 description: formDescription.value.trim() || undefined,
-                password: getPassword(),
             },
         });
         emit('update:open', false);

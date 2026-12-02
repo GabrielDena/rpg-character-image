@@ -5,9 +5,6 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id');
     if (!id) throw createError({ statusCode: 400, message: 'id is required' });
 
-    const { password } = await readBody(event);
-    requireAuth(password);
-
     const db = useDb();
     const rows = await db.select().from(items).where(eq(items.id, id));
     const item = rows[0];

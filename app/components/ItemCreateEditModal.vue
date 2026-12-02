@@ -32,7 +32,6 @@ const saveError = ref<string | null>(null);
 const showDeleteConfirm = ref(false);
 const deleting = ref(false);
 
-const getPassword = usePassword();
 
 watch(
     () => props.open,
@@ -86,7 +85,6 @@ async function save() {
         fd.append('name', name);
         fd.append('description', formDescription.value.trim());
         fd.append('categoryId', formCategoryId.value);
-        fd.append('password', getPassword());
         if (selectedFile.value) fd.append('file', selectedFile.value);
 
         if (isEditing.value) {
@@ -121,7 +119,6 @@ async function confirmDelete() {
     try {
         await $fetch(`/api/items/${props.item.id}`, {
             method: 'DELETE',
-            body: { password: getPassword() },
         });
         emit('deleted');
         emit('update:open', false);

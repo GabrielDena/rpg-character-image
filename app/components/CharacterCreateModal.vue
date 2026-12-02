@@ -68,7 +68,6 @@ const deletingImage = ref(false);
 const showDeleteCharacterModal = ref(false);
 const deletingCharacter = ref(false);
 
-const getPassword = usePassword();
 
 const allGroups = computed(() => {
     const extra = localGroups.value.filter((g) => !(props.groups ?? []).some((pg) => pg.id === g.id));
@@ -79,7 +78,7 @@ async function createGroup(name: string) {
     try {
         const { group } = await $fetch<{ group: CharacterGroup }>('/api/character-groups', {
             method: 'POST',
-            body: { adventureId: props.adventureId, name, password: getPassword() },
+            body: { adventureId: props.adventureId, name },
         });
         localGroups.value.push(group);
         formGroupIds.value.push(group.id);
@@ -220,7 +219,7 @@ async function setExistingDefault(img: ExistingImage) {
     try {
         await $fetch(`/api/character-images/${img.id}/set-default`, {
             method: 'PATCH',
-            body: { characterId: props.character.id, password: getPassword() },
+            body: { characterId: props.character.id },
         });
         existingImages.value.forEach((i) => {
             i.isProfile = i.id === img.id;
@@ -247,7 +246,6 @@ async function confirmDeleteImage() {
     try {
         await $fetch(`/api/character-images/${img.id}`, {
             method: 'DELETE',
-            body: { password: getPassword() },
         });
 
         const idx = existingImages.value.findIndex((i) => i.id === img.id);
@@ -274,7 +272,6 @@ async function uploadAvatarAndImages(characterId: string) {
         fd.append('characterId', characterId);
         fd.append('adventureId', props.adventureId);
         fd.append('systemId', props.systemId);
-        fd.append('password', getPassword());
         await $fetch(`/api/characters/${characterId}/avatar`, { method: 'POST', body: fd }).catch(
             () => {}
         );
@@ -286,7 +283,6 @@ async function uploadAvatarAndImages(characterId: string) {
         fd.append('adventureId', props.adventureId);
         fd.append('systemId', props.systemId);
         fd.append('isProfile', String(img.isDefault));
-        fd.append('password', getPassword());
         await $fetch('/api/character-images', { method: 'POST', body: fd }).catch(() => {});
     }
 }
@@ -297,7 +293,6 @@ async function confirmDeleteCharacter() {
     try {
         await $fetch(`/api/characters/${props.character.id}`, {
             method: 'DELETE',
-            body: { password: getPassword() },
         });
         emit('deleted');
         emit('update:open', false);
@@ -325,7 +320,6 @@ async function createCharacter() {
                 playbook: formPlaybook.value.trim() || undefined,
                 description: formDescription.value.trim() || undefined,
                 groupIds: formGroupIds.value,
-                password: getPassword(),
             },
         });
         await uploadAvatarAndImages(character.id);
@@ -357,7 +351,6 @@ async function editCharacter() {
                 playbook: formPlaybook.value.trim() || null,
                 description: formDescription.value.trim() || null,
                 groupIds: formGroupIds.value,
-                password: getPassword(),
             },
         });
         await uploadAvatarAndImages(props.character.id);

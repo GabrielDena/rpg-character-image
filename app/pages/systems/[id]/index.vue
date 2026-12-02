@@ -25,7 +25,6 @@ const deleteError = ref<string | null>(null);
 
 const toast = useToast();
 
-const getPassword = usePassword();
 
 async function fetchData() {
     loading.value = true;
@@ -67,7 +66,6 @@ async function submitRename() {
                 name: renameName.value.trim(),
                 description: renameDescription.value.trim() || null,
                 playbookLabel: renamePlaybookLabel.value.trim() || null,
-                password: getPassword(),
             },
         });
         await fetchData();
@@ -96,7 +94,7 @@ async function submitDelete() {
     try {
         await $fetch(`/api/adventures/${deleteTarget.value.id}`, {
             method: 'DELETE',
-            body: { password: getPassword(), systemId },
+            body: { systemId },
         });
         await fetchData();
         closeDelete();

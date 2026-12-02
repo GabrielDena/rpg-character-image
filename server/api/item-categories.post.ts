@@ -4,13 +4,11 @@ import { itemCategories, useDb } from '../db';
 const bodySchema = z.object({
     adventureId: z.string().uuid(),
     name: z.string().min(1, 'Name is required').max(255),
-    password: z.string(),
 });
 
 export default defineEventHandler(async (event) => {
     const body = await readBody(event);
-    const { adventureId, name, password } = parseOrThrow(bodySchema, body);
-    requireAuth(password);
+    const { adventureId, name } = parseOrThrow(bodySchema, body);
 
     const db = useDb();
     const rows = await db.insert(itemCategories).values({ adventureId, name }).returning();

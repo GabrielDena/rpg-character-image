@@ -75,7 +75,6 @@ function removeAltImage() {
     if (altFileInputRef.value) altFileInputRef.value.value = '';
 }
 
-const getPassword = usePassword();
 
 async function save() {
     const name = formName.value.trim();
@@ -88,7 +87,6 @@ async function save() {
     try {
         const fd = new FormData();
         fd.append('name', name);
-        fd.append('password', getPassword());
         if (formLocationId.value) fd.append('locationId', formLocationId.value);
         else fd.append('locationId', '');
 
@@ -132,7 +130,6 @@ async function confirmDelete() {
     try {
         await $fetch(`/api/backgrounds/${props.background.id}`, {
             method: 'DELETE',
-            body: { password: getPassword() },
         });
         emit('deleted', props.background.id);
         emit('update:open', false);

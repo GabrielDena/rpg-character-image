@@ -21,7 +21,6 @@ const newName = ref('');
 const editingId = ref<string | null>(null);
 const editingName = ref('');
 
-const getPassword = usePassword();
 
 async function addCategory() {
     const name = newName.value.trim();
@@ -29,7 +28,7 @@ async function addCategory() {
     try {
         const { category } = await $fetch<{ category: ItemCategory }>('/api/item-categories', {
             method: 'POST',
-            body: { name, adventureId: props.adventureId, password: getPassword() },
+            body: { name, adventureId: props.adventureId },
         });
         emit('category-added', category);
         newName.value = '';
@@ -64,7 +63,7 @@ async function saveEdit(cat: ItemCategory) {
     try {
         const { category } = await $fetch<{ category: ItemCategory }>(
             `/api/item-categories/${cat.id}`,
-            { method: 'PATCH', body: { name, password: getPassword() } }
+            { method: 'PATCH', body: { name } }
         );
         emit('category-updated', category);
         editingId.value = null;
@@ -81,7 +80,6 @@ async function deleteCategory(cat: ItemCategory) {
     try {
         await $fetch(`/api/item-categories/${cat.id}`, {
             method: 'DELETE',
-            body: { password: getPassword() },
         });
         emit('category-deleted', cat.id);
         toast.add({ title: 'Category deleted', color: 'success' });

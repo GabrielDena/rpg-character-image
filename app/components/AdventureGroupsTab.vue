@@ -28,7 +28,6 @@ const saving = ref(false);
 const confirmDeleteId = ref<string | null>(null);
 const deleting = ref(false);
 
-const getPassword = usePassword();
 
 const characterMap = computed(() => {
     const map = new Map<string, CharacterWithUrl>();
@@ -57,7 +56,7 @@ async function createGroup() {
     try {
         const { group } = await $fetch<{ group: CharacterGroup }>('/api/character-groups', {
             method: 'POST',
-            body: { adventureId: props.adventureId, name, password: getPassword() },
+            body: { adventureId: props.adventureId, name },
         });
         emit('group-added', { ...group, memberIds: [] });
         newGroupName.value = '';
@@ -83,7 +82,7 @@ async function saveEdit(group: CharacterGroup) {
     try {
         await $fetch(`/api/character-groups/${group.id}`, {
             method: 'PATCH',
-            body: { name, password: getPassword() },
+            body: { name },
         });
         emit('group-updated', { ...group, name });
         editingGroupId.value = null;
@@ -100,7 +99,6 @@ async function deleteGroup() {
     try {
         await $fetch(`/api/character-groups/${confirmDeleteId.value}`, {
             method: 'DELETE',
-            body: { password: getPassword() },
         });
         emit('group-deleted', confirmDeleteId.value);
         confirmDeleteId.value = null;

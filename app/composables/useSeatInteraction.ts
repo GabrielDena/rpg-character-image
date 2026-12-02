@@ -8,7 +8,6 @@ export function useSeatInteraction(
     seatPositions: Ref<SeatPositions>,
     fetchState: () => Promise<void>
 ) {
-    const getPassword = usePassword();
 
     const selectedSeatIndex = ref<number | null>(null);
     const selectedStandingId = ref<string | null>(null);
@@ -29,7 +28,7 @@ export function useSeatInteraction(
         try {
             await $fetch('/api/display-state', {
                 method: 'PATCH',
-                body: { seatAssignments: assignments, password: getPassword() },
+                body: { seatAssignments: assignments },
             });
         } catch {
             await fetchState();

@@ -1,17 +1,10 @@
 import type { CharacterUpdatedPayload } from '#shared/types/sync';
 import { eq } from 'drizzle-orm';
-import { z } from 'zod';
 import { characterImages, useDb } from '../../db';
-
-const bodySchema = z.object({ password: z.string() });
 
 export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id');
     if (!id) throw createError({ statusCode: 400, message: 'id is required' });
-
-    const body = await readBody(event);
-    const { password } = parseOrThrow(bodySchema, body);
-    requireAuth(password);
 
     const db = useDb();
     const rows = await db.delete(characterImages).where(eq(characterImages.id, id)).returning();
