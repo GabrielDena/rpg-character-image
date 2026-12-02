@@ -1,11 +1,14 @@
 import { eq } from 'drizzle-orm';
+import { z } from 'zod';
 import { savedScenes, useDb } from '../db';
 
+const bodySchema = z.object({
+    adventureId: z.string().uuid(),
+    password: z.string(),
+});
+
 export default defineEventHandler(async (event) => {
-    const { adventureId, password } = await readBody(event);
-    if (!adventureId || typeof adventureId !== 'string') {
-        throw createError({ statusCode: 400, message: 'adventureId is required' });
-    }
+    const { adventureId, password } = parseOrThrow(bodySchema, await readBody(event));
     requireAuth(password);
 
     const db = useDb();

@@ -21,11 +21,7 @@ export default defineEventHandler(async (event) => {
               .where(inArray(characterGroupMembers.characterId, rows.map((c) => c.id)))
         : [];
 
-    const groupMap = new Map<string, string[]>();
-    for (const m of members) {
-        if (!groupMap.has(m.characterId)) groupMap.set(m.characterId, []);
-        groupMap.get(m.characterId)!.push(m.groupId);
-    }
+    const groupMap = buildMultiMap(members, (m) => m.characterId, (m) => m.groupId);
 
     return {
         characters: rows.map((c) => ({

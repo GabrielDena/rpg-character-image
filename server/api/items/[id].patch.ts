@@ -5,21 +5,18 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id');
     if (!id) throw createError({ statusCode: 400, message: 'id is required' });
 
-    const formData = await readMultipartFormData(event);
-    if (!formData) throw createError({ statusCode: 400, message: 'No form data' });
+    const formData = await readFormDataOrThrow(event);
 
-    const find = (name: string) => formData.find((f) => f.name === name);
-
-    const fileField = find('file');
-    const name = find('name')?.data.toString().trim();
-    const descriptionRaw = find('description')?.data.toString();
+    const fileField = findField(formData, 'file');
+    const name = fieldText(formData, 'name')?.trim();
+    const descriptionRaw = fieldText(formData, 'description');
     const description = descriptionRaw !== undefined ? descriptionRaw.trim() || null : undefined;
-    const categoryIdRaw = find('categoryId')?.data.toString();
+    const categoryIdRaw = fieldText(formData, 'categoryId');
     const categoryId = categoryIdRaw !== undefined ? categoryIdRaw || null : undefined;
-    const clearImage = find('clearImage')?.data.toString() === 'true';
-    const password = find('password')?.data.toString();
-    const systemId = find('systemId')?.data.toString();
-    const adventureId = find('adventureId')?.data.toString();
+    const clearImage = fieldText(formData, 'clearImage') === 'true';
+    const password = fieldText(formData, 'password');
+    const systemId = fieldText(formData, 'systemId');
+    const adventureId = fieldText(formData, 'adventureId');
 
     if (!name || !password) {
         throw createError({ statusCode: 400, message: 'Missing required fields' });
@@ -35,19 +32,12 @@ export default defineEventHandler(async (event) => {
     let storagePath = current.storagePath;
 
     if (clearImage && storagePath) {
-        await supabaseAdmin().storage.from(STORAGE_BUCKET).remove([storagePath]);
+        await removeFromStorage([storagePath]);
         storagePath = null;
     } else if (fileField?.data && systemId && adventureId) {
-        if (storagePath) {
-            await supabaseAdmin().storage.from(STORAGE_BUCKET).remove([storagePath]);
-        }
-        const ts = Date.now();
-        const filename = `${ts}-${fileField.filename ?? 'item'}`;
-        storagePath = `${systemId}/${adventureId}/items/${filename}`;
-        const { error: uploadError } = await supabaseAdmin()
-            .storage.from(STORAGE_BUCKET)
-            .upload(storagePath, fileField.data, { contentType: fileField.type ?? 'image/jpeg' });
-        if (uploadError) throw createError({ statusCode: 500, message: uploadError.message });
+        await removeFromStorage([storagePath]);
+        storagePath = `${systemId}/${adventureId}/items/${Date.now()}-${fileField.filename ?? 'item'}`;
+        await uploadToStorage(storagePath, fileField.data, fileField.type);
     }
 
     const rows = await db
@@ -63,10 +53,5 @@ export default defineEventHandler(async (event) => {
     const item = rows[0];
     if (!item) throw createError({ statusCode: 500, message: 'Failed to update item' });
 
-    return {
-        item: {
-            ...item,
-            url: item.storagePath ? getPublicUrl(item.storagePath) : null,
-        },
-    };
+    return { item: toItemWithUrl(item) };
 });

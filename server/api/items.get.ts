@@ -14,10 +14,5 @@ export default defineEventHandler(async (event) => {
         .where(eq(items.adventureId, adventureId))
         .orderBy(asc(items.name));
 
-    return {
-        items: rows.map((item) => ({
-            ...item,
-            url: item.storagePath ? getPublicUrl(item.storagePath) : null,
-        })),
-    };
+    return { items: rows.map(toItemWithUrl) };
 });

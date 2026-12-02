@@ -240,3 +240,10 @@ One handler does: singleton row fetch, adventure+system join, character fetch, p
 | ~~**High value** (reduce future bugs)~~ ✅ Done (commit `f368226`) | ~~1.2–1.4 (narrow types)~~, ~~2.1–2.2 (auth + Zod helpers)~~, ~~8.1 (auth middleware)~~, ~~8.5 (stop duplicating schema types — drift fixed; full re-export left as future step)~~ |
 | **Good cleanup** | ~~3.1 (split `session.vue`)~~ ✅, ~~3.2 (split `display.vue`)~~ ✅ (tracking-cards sidebar and items overlay left inline); ~~5.3 (applyDisplayState)~~, ~~2.7 (patchDisplayField)~~, ~~6.2 (pgEnum, migration 0027)~~ ✅ done |
 | ~~**Minor polish**~~ ✅ Done | ~~6.4–6.5 (naming)~~, ~~7.1 (import)~~, ~~7.2 (`show` kept — it syncs two panels' collapse state; renamed `showPanelContent` per 6.1)~~, ~~5.2 (notify channels)~~ |
+
+### Follow-up pass (2026-12-02)
+
+Remaining items from the first review that were outside the priority table, now resolved:
+2.3 (`findField` / `fieldText` / `readFormDataOrThrow` in `server/utils/formData.ts`), 2.4–2.5 (`toBackgroundWithUrls`, `toItemWithUrl` in `server/utils/mappers.ts`), 2.8 (`usePassword` in all components), 4.5 (`saved-scenes.delete` schema), 8.2 (`buildMultiMap`), 8.3 (`uploadToStorage` / `removeFromStorage`), 8.4 (single `DisplayState` type shared by session and display pages).
+Already fixed earlier: 4.2, 4.3, 4.4, 4.7.
+Still open: 4.6 (path prefix derived by splitting `storagePath`), 8.5 (full re-export of schema types).

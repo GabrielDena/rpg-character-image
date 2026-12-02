@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
     if (!item) throw createError({ statusCode: 404, message: 'Item not found' });
 
     if (item.storagePath) {
-        await supabaseAdmin().storage.from(STORAGE_BUCKET).remove([item.storagePath]);
+        await removeFromStorage([item.storagePath]);
     }
 
     await db.delete(items).where(eq(items.id, id));

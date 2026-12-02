@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
 
     const pathsToRemove = [background.storagePath];
     if (background.altStoragePath) pathsToRemove.push(background.altStoragePath);
-    await supabaseAdmin().storage.from(STORAGE_BUCKET).remove(pathsToRemove);
+    await removeFromStorage(pathsToRemove);
 
     await db.delete(backgrounds).where(eq(backgrounds.id, id));
 

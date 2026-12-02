@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
     const image = rows[0];
     if (!image) throw createError({ statusCode: 404, message: 'Image not found' });
 
-    await supabaseAdmin().storage.from(STORAGE_BUCKET).remove([image.storagePath]);
+    await removeFromStorage([image.storagePath]);
 
     const payload: CharacterUpdatedPayload = {
         type: 'character-updated',

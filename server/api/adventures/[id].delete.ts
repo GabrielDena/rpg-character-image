@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
 
     if (fileList && fileList.length > 0) {
         const paths = fileList.map((f) => `${folderPrefix}${f.name}`);
-        await supabaseAdmin().storage.from(STORAGE_BUCKET).remove(paths);
+        await removeFromStorage(paths);
     }
 
     await db.delete(adventures).where(eq(adventures.id, id));

@@ -14,11 +14,5 @@ export default defineEventHandler(async (event) => {
         .where(eq(backgrounds.adventureId, adventureId))
         .orderBy(asc(backgrounds.name));
 
-    return {
-        backgrounds: rows.map((bg) => ({
-            ...bg,
-            url: getPublicUrl(bg.storagePath),
-            altUrl: bg.altStoragePath ? getPublicUrl(bg.altStoragePath) : null,
-        })),
-    };
+    return { backgrounds: rows.map(toBackgroundWithUrls) };
 });

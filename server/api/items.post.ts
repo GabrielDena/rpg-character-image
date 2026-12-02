@@ -1,18 +1,15 @@
 import { items, useDb } from '../db';
 
 export default defineEventHandler(async (event) => {
-    const formData = await readMultipartFormData(event);
-    if (!formData) throw createError({ statusCode: 400, message: 'No form data' });
+    const formData = await readFormDataOrThrow(event);
 
-    const find = (name: string) => formData.find((f) => f.name === name);
-
-    const fileField = find('file');
-    const adventureId = find('adventureId')?.data.toString();
-    const systemId = find('systemId')?.data.toString();
-    const name = find('name')?.data.toString().trim();
-    const description = find('description')?.data.toString().trim() || null;
-    const categoryId = find('categoryId')?.data.toString() || null;
-    const password = find('password')?.data.toString();
+    const fileField = findField(formData, 'file');
+    const adventureId = fieldText(formData, 'adventureId');
+    const systemId = fieldText(formData, 'systemId');
+    const name = fieldText(formData, 'name')?.trim();
+    const description = fieldText(formData, 'description')?.trim() || null;
+    const categoryId = fieldText(formData, 'categoryId') || null;
+    const password = fieldText(formData, 'password');
 
     if (!adventureId || !systemId || !name || !password) {
         throw createError({ statusCode: 400, message: 'Missing required fields' });
@@ -22,13 +19,8 @@ export default defineEventHandler(async (event) => {
 
     let storagePath: string | null = null;
     if (fileField?.data) {
-        const ts = Date.now();
-        const filename = `${ts}-${fileField.filename ?? 'item'}`;
-        storagePath = `${systemId}/${adventureId}/items/${filename}`;
-        const { error: uploadError } = await supabaseAdmin()
-            .storage.from(STORAGE_BUCKET)
-            .upload(storagePath, fileField.data, { contentType: fileField.type ?? 'image/jpeg' });
-        if (uploadError) throw createError({ statusCode: 500, message: uploadError.message });
+        storagePath = `${systemId}/${adventureId}/items/${Date.now()}-${fileField.filename ?? 'item'}`;
+        await uploadToStorage(storagePath, fileField.data, fileField.type);
     }
 
     const db = useDb();
@@ -39,10 +31,5 @@ export default defineEventHandler(async (event) => {
     const item = rows[0];
     if (!item) throw createError({ statusCode: 500, message: 'Failed to create item' });
 
-    return {
-        item: {
-            ...item,
-            url: item.storagePath ? getPublicUrl(item.storagePath) : null,
-        },
-    };
+    return { item: toItemWithUrl(item) };
 });

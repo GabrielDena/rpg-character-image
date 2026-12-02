@@ -5,18 +5,15 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id');
     if (!id) throw createError({ statusCode: 400, message: 'id is required' });
 
-    const formData = await readMultipartFormData(event);
-    if (!formData) throw createError({ statusCode: 400, message: 'No form data' });
+    const formData = await readFormDataOrThrow(event);
 
-    const find = (name: string) => formData.find((f) => f.name === name);
-
-    const name = find('name')?.data.toString().trim();
-    const password = find('password')?.data.toString();
-    const locationIdRaw = find('locationId')?.data.toString();
+    const name = fieldText(formData, 'name')?.trim();
+    const password = fieldText(formData, 'password');
+    const locationIdRaw = fieldText(formData, 'locationId');
     const locationId = locationIdRaw === '' ? null : (locationIdRaw ?? null);
-    const fileField = find('file');
-    const altFileField = find('altFile');
-    const clearAlt = find('clearAlt')?.data.toString() === 'true';
+    const fileField = findField(formData, 'file');
+    const altFileField = findField(formData, 'altFile');
+    const clearAlt = fieldText(formData, 'clearAlt') === 'true';
 
     if (!name || !password) {
         throw createError({ statusCode: 400, message: 'Missing required fields' });
@@ -35,34 +32,20 @@ export default defineEventHandler(async (event) => {
 
     let storagePath = background.storagePath;
     if (fileField?.data) {
-        const filename = `${ts}-${fileField.filename ?? 'background'}`;
-        const newPath = `${pathPrefix}/backgrounds/${filename}`;
-        const { error: uploadError } = await supabaseAdmin()
-            .storage.from(STORAGE_BUCKET)
-            .upload(newPath, fileField.data, { contentType: fileField.type ?? 'image/jpeg' });
-        if (uploadError) throw createError({ statusCode: 500, message: uploadError.message });
-        await supabaseAdmin().storage.from(STORAGE_BUCKET).remove([background.storagePath]);
+        const newPath = `${pathPrefix}/backgrounds/${ts}-${fileField.filename ?? 'background'}`;
+        await uploadToStorage(newPath, fileField.data, fileField.type);
+        await removeFromStorage([background.storagePath]);
         storagePath = newPath;
     }
 
     let altStoragePath = background.altStoragePath;
     if (clearAlt) {
-        if (background.altStoragePath) {
-            await supabaseAdmin().storage.from(STORAGE_BUCKET).remove([background.altStoragePath]);
-        }
+        await removeFromStorage([background.altStoragePath]);
         altStoragePath = null;
     } else if (altFileField?.data) {
-        const altFilename = `${ts}-alt-${altFileField.filename ?? 'background'}`;
-        const newAltPath = `${pathPrefix}/backgrounds/${altFilename}`;
-        const { error: altUploadError } = await supabaseAdmin()
-            .storage.from(STORAGE_BUCKET)
-            .upload(newAltPath, altFileField.data, {
-                contentType: altFileField.type ?? 'image/jpeg',
-            });
-        if (altUploadError) throw createError({ statusCode: 500, message: altUploadError.message });
-        if (background.altStoragePath) {
-            await supabaseAdmin().storage.from(STORAGE_BUCKET).remove([background.altStoragePath]);
-        }
+        const newAltPath = `${pathPrefix}/backgrounds/${ts}-alt-${altFileField.filename ?? 'background'}`;
+        await uploadToStorage(newAltPath, altFileField.data, altFileField.type);
+        await removeFromStorage([background.altStoragePath]);
         altStoragePath = newAltPath;
     }
 
@@ -72,12 +55,5 @@ export default defineEventHandler(async (event) => {
         .where(eq(backgrounds.id, id))
         .returning();
 
-    const updated = rows[0]!;
-    return {
-        background: {
-            ...updated,
-            url: getPublicUrl(updated.storagePath),
-            altUrl: updated.altStoragePath ? getPublicUrl(updated.altStoragePath) : null,
-        },
-    };
+    return { background: toBackgroundWithUrls(rows[0]!) };
 });

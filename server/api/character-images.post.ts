@@ -2,17 +2,14 @@ import { eq } from 'drizzle-orm';
 import { characterImages, useDb } from '../db';
 
 export default defineEventHandler(async (event) => {
-    const formData = await readMultipartFormData(event);
-    if (!formData) throw createError({ statusCode: 400, message: 'No form data' });
+    const formData = await readFormDataOrThrow(event);
 
-    const find = (name: string) => formData.find((f) => f.name === name);
-
-    const fileField = find('file');
-    const characterId = find('characterId')?.data.toString();
-    const adventureId = find('adventureId')?.data.toString();
-    const systemId = find('systemId')?.data.toString();
-    const isProfileStr = find('isProfile')?.data.toString();
-    const password = find('password')?.data.toString();
+    const fileField = findField(formData, 'file');
+    const characterId = fieldText(formData, 'characterId');
+    const adventureId = fieldText(formData, 'adventureId');
+    const systemId = fieldText(formData, 'systemId');
+    const isProfileStr = fieldText(formData, 'isProfile');
+    const password = fieldText(formData, 'password');
 
     if (!fileField?.data || !characterId || !adventureId || !systemId || !password) {
         throw createError({ statusCode: 400, message: 'Missing required fields' });
@@ -23,13 +20,7 @@ export default defineEventHandler(async (event) => {
     const isProfile = isProfileStr === 'true';
     const filename = `${Date.now()}-${fileField.filename ?? 'image'}`;
     const storagePath = `${systemId}/${adventureId}/characters/${characterId}/${filename}`;
-    const contentType = fileField.type ?? 'image/jpeg';
-
-    const { error: uploadError } = await supabaseAdmin()
-        .storage.from(STORAGE_BUCKET)
-        .upload(storagePath, fileField.data, { contentType });
-
-    if (uploadError) throw createError({ statusCode: 500, message: uploadError.message });
+    await uploadToStorage(storagePath, fileField.data, fileField.type);
 
     const db = useDb();
 

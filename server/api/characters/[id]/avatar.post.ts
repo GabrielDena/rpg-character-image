@@ -6,15 +6,12 @@ export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id');
     if (!id) throw createError({ statusCode: 400, message: 'id is required' });
 
-    const formData = await readMultipartFormData(event);
-    if (!formData) throw createError({ statusCode: 400, message: 'No form data' });
+    const formData = await readFormDataOrThrow(event);
 
-    const find = (name: string) => formData.find((f) => f.name === name);
-
-    const fileField = find('file');
-    const adventureId = find('adventureId')?.data.toString();
-    const systemId = find('systemId')?.data.toString();
-    const password = find('password')?.data.toString();
+    const fileField = findField(formData, 'file');
+    const adventureId = fieldText(formData, 'adventureId');
+    const systemId = fieldText(formData, 'systemId');
+    const password = fieldText(formData, 'password');
 
     if (!fileField?.data || !adventureId || !systemId || !password) {
         throw createError({ statusCode: 400, message: 'Missing required fields' });
@@ -24,11 +21,7 @@ export default defineEventHandler(async (event) => {
 
     const storagePath = `${systemId}/${adventureId}/characters/${id}/avatar.jpg`;
 
-    const { error: uploadError } = await supabaseAdmin()
-        .storage.from(STORAGE_BUCKET)
-        .upload(storagePath, fileField.data, { contentType: 'image/jpeg', upsert: true });
-
-    if (uploadError) throw createError({ statusCode: 500, message: uploadError.message });
+    await uploadToStorage(storagePath, fileField.data, 'image/jpeg', { upsert: true });
 
     const db = useDb();
     const rows = await db

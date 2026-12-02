@@ -28,7 +28,7 @@ export default defineEventHandler(async (event) => {
     pathsToRemove.push(...images.map((i) => i.storagePath));
 
     if (pathsToRemove.length > 0) {
-        await supabaseAdmin().storage.from(STORAGE_BUCKET).remove(pathsToRemove);
+        await removeFromStorage(pathsToRemove);
     }
 
     await db.delete(characters).where(eq(characters.id, id));
