@@ -13,7 +13,9 @@
         "db:migrate": "drizzle-kit migrate",
         "db:push": "drizzle-kit push",
         "db:studio": "drizzle-kit studio",
-        "format": "prettier --write \"app/**/*.ts\" \"server/**/*.ts\""
+        "format": "prettier --write \"app/**/*.ts\" \"server/**/*.ts\"",
+        "test": "vitest run",
+        "test:watch": "vitest"
     },
     "dependencies": {
         "@imgly/background-removal": "^1.7.0",
@@ -37,6 +39,7 @@
         "drizzle-kit": "^0.31.10",
         "prettier": "^3.8.3",
         "prettier-plugin-tailwindcss": "^0.7.2",
-        "typescript": "^6.0.3"
+        "typescript": "^6.0.3",
+        "vitest": "^5.1.2"
     }
 }
