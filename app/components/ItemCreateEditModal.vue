@@ -215,6 +215,7 @@ async function confirmDelete() {
                         v-model="formDescription"
                         placeholder="Optional description or notes"
                         :rows="3"
+                        class="w-full"
                     />
                 </UFormField>
 
