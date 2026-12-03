@@ -9,7 +9,7 @@ export type PayloadTypes =
     | 'adventure-content-updated';
 
 /** Adventure lists other screens may hold (the session keeps backgrounds, locations and items). */
-export type AdventureContent = 'backgrounds' | 'locations' | 'items' | 'item-categories' | 'character-groups';
+export type AdventureContent = 'backgrounds' | 'locations' | 'items' | 'item-categories' | 'character-groups' | 'tiles';
 
 interface BasePayload {
     type: PayloadTypes;

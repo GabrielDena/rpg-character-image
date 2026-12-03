@@ -1,6 +1,6 @@
 import type { AdventurePayload, AltBackgroundToggledPayload, DisplayTransitionPayload } from '#shared/types/sync';
 import { z } from 'zod';
-import { displayState, useDb } from '../db';
+import { GRID_TOKEN_KINDS, displayState, useDb } from '../db';
 
 const uuid = z.string().uuid();
 const fitMode = z.enum(['cover', 'contain']);
@@ -24,8 +24,8 @@ const bodySchema = z.object({
     showGrid: z.boolean().optional(),
     gridColumns: z.number().int().min(8).max(40).optional(),
     gridTokens: z
-        .array(z.object({ kind: z.enum(['character', 'item']), refId: uuid, col: z.number().int().min(0).max(200), row: z.number().int().min(0).max(200) }))
-        .max(100)
+        .array(z.object({ kind: z.enum(GRID_TOKEN_KINDS), refId: uuid, col: z.number().int().min(0).max(200), row: z.number().int().min(0).max(200) }))
+        .max(500)
         .optional(),
     useAltBackground: z.boolean().optional(),
     hiddenCharacterIds: z.array(uuid).optional(),

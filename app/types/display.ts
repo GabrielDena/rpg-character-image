@@ -1,15 +1,13 @@
-import type { Adventure, System, TrackingCard } from '#shared/types/models';
+import type { Adventure, GridTokenKind, System, TrackingCard } from '#shared/types/models';
 import type { BackgroundWithUrl } from './background';
 import type { CharacterWithUrl } from './character';
 
-export type { TrackingCard };
+export type { GridTokenKind, TrackingCard };
 
 export interface DisplayTrackingCard extends TrackingCard {
     characterName?: string | null;
     characterAvatarUrl?: string | null;
 }
-
-export type GridTokenKind = 'character' | 'item';
 
 /** A circular token placed on a grid cell (0-based column/row from the top-left). */
 export interface GridToken {
@@ -29,6 +27,14 @@ export interface DisplayItem {
     description: string | null;
     storagePath: string | null;
     url: string | null;
+}
+
+/** A tile of the active adventure, as offered by the grid wheel. */
+export interface DisplayTile {
+    id: string;
+    name: string;
+    section: string | null;
+    url: string;
 }
 
 /** Shape of the `/api/display-state` response, shared by the session and display pages. */
@@ -59,6 +65,7 @@ export interface DisplayState {
     hiddenCharacterIds: string[];
     hiddenTrackingCardIds: string[];
     trackingCards: DisplayTrackingCard[];
+    tiles: DisplayTile[];
 }
 
 export type DisplayStateResponse = DisplayState;

@@ -29,6 +29,7 @@ const state = ref<DisplayState>({
     showGrid: false,
     gridColumns: 20,
     gridTokens: [],
+    tiles: [],
 });
 
 const container = ref<HTMLElement | null>(null);
@@ -114,6 +115,14 @@ watch(
     }
 );
 watch(() => store.trackingCardsVersion, refreshWhenIdle);
+// Tiles aren't part of the display state's own broadcasts; refetch when the active adventure's list changes.
+watch(
+    () => store.contentUpdate,
+    (update) => {
+        if (update?.content !== 'tiles') return;
+        if (update.adventureId === null || update.adventureId === state.value.activeAdventureId) refreshWhenIdle();
+    }
+);
 watch(
     () => transitionPhase.value,
     (phase) => {
@@ -179,21 +188,24 @@ const gridCellSize = computed(() => Math.max(1, containerWidth.value / (state.va
 const sameToken = (a: Pick<GridToken, 'kind' | 'refId'>, b: Pick<GridToken, 'kind' | 'refId'>) =>
     a.kind === b.kind && a.refId === b.refId;
 
-/** Places (or moves) a token; one token per character/item, one per cell. */
+/** Tiles are a floor layer: a cell holds at most one tile and one character/item on top of it. */
+const sameLayer = (a: Pick<GridToken, 'kind'>, b: Pick<GridToken, 'kind'>) => (a.kind === 'tile') === (b.kind === 'tile');
+
+/** Places (or moves) a token; one token per character/item/tile, one per cell and layer. */
 async function placeToken(token: GridToken) {
     const tokens = state.value.gridTokens.filter(
-        (t) => !sameToken(t, token) && !(t.col === token.col && t.row === token.row)
+        (t) => !sameToken(t, token) && !(t.col === token.col && t.row === token.row && sameLayer(t, token))
     );
     await persistTokens([...tokens, token]);
 }
 
-/** Moves a token; dropping onto an occupied cell swaps the two tokens. */
+/** Moves a token; dropping onto a cell taken on the same layer swaps the two. */
 function moveToken(ref: Pick<GridToken, 'kind' | 'refId'>, col: number, row: number) {
     const moving = state.value.gridTokens.find((t) => sameToken(t, ref));
     if (!moving) return;
     const tokens = state.value.gridTokens.map((t) => {
         if (sameToken(t, ref)) return { ...t, col, row };
-        if (t.col === col && t.row === row) return { ...t, col: moving.col, row: moving.row };
+        if (t.col === col && t.row === row && sameLayer(t, moving)) return { ...t, col: moving.col, row: moving.row };
         return t;
     });
     return persistTokens(tokens);
@@ -291,6 +303,7 @@ const imageStyle = computed<CSSProperties>(() => {
                     :tokens="state.gridTokens ?? []"
                     :characters="state.activeCharacters"
                     :items="state.activeItems"
+                    :tiles="state.tiles ?? []"
                     :interactive="displayMode === 'scene'"
                     @place="placeToken"
                     @remove="removeToken"

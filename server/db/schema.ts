@@ -21,6 +21,10 @@ export const characterTypeEnum = pgEnum('character_type', ['pc', 'npc']);
 export const TRACKING_CARD_TYPES = ['clue', 'juice', 'tag', 'status', 'score'] as const;
 export type TrackingCardType = (typeof TRACKING_CARD_TYPES)[number];
 
+/** What a grid token points at. Tiles sit on their own layer under characters and items. */
+export const GRID_TOKEN_KINDS = ['character', 'item', 'tile'] as const;
+export type GridTokenKind = (typeof GRID_TOKEN_KINDS)[number];
+
 export const systems = pgTable('systems', {
     id: uuid('id').defaultRandom().primaryKey(),
     name: varchar('name', { length: 255 }).notNull(),
@@ -121,7 +125,7 @@ export const displayState = pgTable('display_state', {
     hiddenTrackingCardIds: uuid('hidden_tracking_card_ids').array().default([]).notNull(),
     showGrid: boolean('show_grid').default(false).notNull(),
     gridColumns: integer('grid_columns').default(20).notNull(),
-    gridTokens: json('grid_tokens').$type<{ kind: 'character' | 'item'; refId: string; col: number; row: number }[]>().default([]).notNull(),
+    gridTokens: json('grid_tokens').$type<{ kind: GridTokenKind; refId: string; col: number; row: number }[]>().default([]).notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
 }, (t) => [
     unique('display_state_singleton_unique').on(t.singleton),
@@ -243,6 +247,23 @@ export const trackingCards = pgTable('tracking_cards', {
 
 export type TrackingCard = typeof trackingCards.$inferSelect;
 export type NewTrackingCard = typeof trackingCards.$inferInsert;
+
+/** A map tile: an image the DM can lay on the tactical grid. `section` is a short free-text label such as "A2". */
+export const tiles = pgTable('tiles', {
+    id: uuid('id').defaultRandom().primaryKey(),
+    adventureId: uuid('adventure_id')
+        .notNull()
+        .references(() => adventures.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 255 }).notNull(),
+    section: varchar('section', { length: 20 }),
+    storagePath: text('storage_path').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => [
+        index('tiles_adventure_id_idx').on(t.adventureId),
+]);
+
+export type Tile = typeof tiles.$inferSelect;
+export type NewTile = typeof tiles.$inferInsert;
 
 /** A join room the DM opens so players can pick a character on their phones. Closed rooms keep their row. */
 export const rooms = pgTable('rooms', {

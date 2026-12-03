@@ -8,7 +8,7 @@ const adventureId = String(route.params.adventureId);
 const adventure = ref<Adventure | null>(null);
 const loading = ref(false);
 const fetchError = ref<string | null>(null);
-const activeTab = ref<'characters' | 'groups' | 'locations' | 'backgrounds' | 'items'>('characters');
+const activeTab = ref<'characters' | 'groups' | 'locations' | 'backgrounds' | 'items' | 'tiles'>('characters');
 
 const locations = ref<Location[]>([]);
 const locationsLoading = ref(false);
@@ -21,6 +21,7 @@ const tabs = [
     { key: 'locations' as const, label: 'Locations', icon: 'i-heroicons-map-pin' },
     { key: 'backgrounds' as const, label: 'Backgrounds', icon: 'i-heroicons-photo' },
     { key: 'items' as const, label: 'Items', icon: 'i-heroicons-archive-box' },
+    { key: 'tiles' as const, label: 'Tiles', icon: 'i-heroicons-squares-2x2' },
 ];
 
 async function fetchAdventure() {
@@ -116,11 +117,11 @@ onMounted(() => {
         </div>
 
         <!-- Tabs -->
-        <div class="flex shrink-0 gap-1 border-b border-gray-800 bg-gray-900 px-3">
+        <div class="flex shrink-0 gap-1 overflow-x-auto border-b border-gray-800 bg-gray-900 px-3">
             <button
                 v-for="tab in tabs"
                 :key="tab.key"
-                class="flex items-center gap-1.5 px-3 py-2.5 text-sm font-medium transition-colors"
+                class="flex shrink-0 items-center gap-1.5 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors"
                 :class="
                     activeTab === tab.key
                         ? 'border-b-2 border-violet-500 text-gray-100'
@@ -188,6 +189,11 @@ onMounted(() => {
                 />
                 <AdventureItemsTab
                     v-show="activeTab === 'items'"
+                    :adventure-id="adventureId"
+                    :system-id="systemId"
+                />
+                <AdventureTilesTab
+                    v-show="activeTab === 'tiles'"
                     :adventure-id="adventureId"
                     :system-id="systemId"
                 />

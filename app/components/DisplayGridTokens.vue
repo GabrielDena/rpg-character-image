@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { DisplayCharacter, DisplayItem, GridToken, GridTokenKind } from '~/types/display';
+import type { DisplayCharacter, DisplayItem, DisplayTile, GridToken, GridTokenKind } from '~/types/display';
 
 type TokenRef = Pick<GridToken, 'kind' | 'refId'>;
 
-/** Anything that can be shown as a circular token. */
+/** Anything that can be placed on the grid: characters/items as round tokens, tiles as squares filling the cell. */
 interface TokenEntity {
     key: string;
     kind: GridTokenKind;
@@ -11,6 +11,8 @@ interface TokenEntity {
     name: string;
     imageUrl: string | null;
 }
+
+const isTile = (t: Pick<GridToken, 'kind'>) => t.kind === 'tile';
 
 const props = defineProps<{
     /** Cell edge in px (container width / columns). */
@@ -20,6 +22,7 @@ const props = defineProps<{
     tokens: GridToken[];
     characters: DisplayCharacter[];
     items: DisplayItem[];
+    tiles: DisplayTile[];
     /** Whether empty cells / tokens can be clicked (scene mode only). */
     interactive: boolean;
 }>();
@@ -33,7 +36,7 @@ const emit = defineEmits<{
 const WHEEL_AVATAR = 52;
 const keyOf = (ref: TokenRef) => `${ref.kind}:${ref.refId}`;
 
-// ── Categories (first wheel level). A future "tiles" category is one more entry here. ──
+// ── Categories (first wheel level) ──
 const categories = computed(() => {
     const toEntities = (kind: GridTokenKind, list: { id: string; name: string; imageUrl: string | null }[]) =>
         list.map<TokenEntity>((e) => ({ key: `${kind}:${e.id}`, kind, refId: e.id, name: e.name, imageUrl: e.imageUrl }));
@@ -56,6 +59,19 @@ const categories = computed(() => {
                 props.items.map((i) => ({ id: i.id, name: i.name, imageUrl: i.url }))
             ),
         },
+        {
+            kind: 'tile' as const,
+            label: 'Tiles',
+            icon: 'i-heroicons-squares-2x2',
+            entities: toEntities(
+                'tile',
+                props.tiles.map((t) => ({
+                    id: t.id,
+                    name: t.section ? `${t.section} · ${t.name}` : t.name,
+                    imageUrl: t.url,
+                }))
+            ),
+        },
     ].filter((c) => c.entities.length > 0);
 });
 
@@ -69,6 +85,8 @@ const placed = computed(() =>
         .filter((t): t is { token: GridToken; entity: TokenEntity } => !!t.entity)
         // Hide tokens that no longer fit after a resize or a grid-size change (they come back when they fit).
         .filter(({ token }) => cellAt((token.col + 0.5) * props.cellSize, (token.row + 0.5) * props.cellSize) !== null)
+        // Tiles first so characters and items render on top of them.
+        .sort((a, b) => Number(isTile(b.token)) - Number(isTile(a.token)))
 );
 
 // ── Wheel ────────────────────────────────────────────────────────────────────
@@ -76,11 +94,14 @@ const target = ref<{ col: number; row: number } | null>(null);
 /** null = choosing a category; otherwise choosing among that category's entities. */
 const activeKind = ref<GridTokenKind | null>(null);
 
-const tokenAtTarget = computed(() =>
-    target.value
-        ? props.tokens.find((t) => t.col === target.value!.col && t.row === target.value!.row)
-        : undefined
-);
+/** What the centre "remove" button takes off the target cell: the character/item on top, else the tile under it. */
+const tokenAtTarget = computed(() => {
+    if (!target.value) return undefined;
+    const here = props.tokens.filter(
+        (t) => t.col === target.value!.col && t.row === target.value!.row && entityByKey.value.has(keyOf(t))
+    );
+    return here.find((t) => !isTile(t)) ?? here[0];
+});
 
 const wheelOptions = computed(() => {
     if (activeKind.value) {
@@ -216,6 +237,7 @@ watch(
             class="absolute flex touch-none items-center justify-center"
             :class="[
                 interactive ? 'cursor-grab' : 'pointer-events-none',
+                isTile(token) ? 'z-0' : 'z-10',
                 drag?.active && keyOf(drag.ref) === entity.key ? 'opacity-30' : '',
             ]"
             :style="{
@@ -230,7 +252,14 @@ watch(
             @pointercancel="drag = null"
         >
             <img
-                v-if="entity.imageUrl"
+                v-if="isTile(token)"
+                :src="entity.imageUrl ?? undefined"
+                :alt="entity.name"
+                draggable="false"
+                class="size-full object-cover"
+            >
+            <img
+                v-else-if="entity.imageUrl"
                 :src="entity.imageUrl"
                 :alt="entity.name"
                 draggable="false"
@@ -250,7 +279,7 @@ watch(
         <template v-if="drag?.active && dragEntity">
             <div
                 v-if="dragCell"
-                class="pointer-events-none absolute rounded-md bg-amber-400/25 ring-2 ring-amber-400"
+                class="pointer-events-none absolute z-20 rounded-md bg-amber-400/25 ring-2 ring-amber-400"
                 :style="{
                     left: `${dragCell.col * cellSize}px`,
                     top: `${dragCell.row * cellSize}px`,
@@ -262,17 +291,18 @@ watch(
                 v-if="dragEntity.imageUrl"
                 :src="dragEntity.imageUrl"
                 alt=""
-                class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full object-cover shadow-2xl ring-2 ring-amber-400"
+                class="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 object-cover shadow-2xl ring-2 ring-amber-400"
+                :class="isTile(dragEntity) ? 'rounded-sm' : 'rounded-full'"
                 :style="{
                     left: `${drag.x}px`,
                     top: `${drag.y}px`,
-                    width: `${cellSize * 0.84}px`,
-                    height: `${cellSize * 0.84}px`,
+                    width: `${cellSize * (isTile(dragEntity) ? 1 : 0.84)}px`,
+                    height: `${cellSize * (isTile(dragEntity) ? 1 : 0.84)}px`,
                 }"
             >
             <div
                 v-else
-                class="pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-gray-700 font-bold text-white shadow-2xl ring-2 ring-amber-400"
+                class="pointer-events-none absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-gray-700 font-bold text-white shadow-2xl ring-2 ring-amber-400"
                 :style="{
                     left: `${drag.x}px`,
                     top: `${drag.y}px`,
@@ -288,7 +318,7 @@ watch(
         <Transition name="wheel">
             <div
                 v-if="target && interactive"
-                class="absolute inset-0 z-10 cursor-default"
+                class="absolute inset-0 z-30 cursor-default"
                 @click.stop="closeWheel"
             >
                 <div
@@ -322,7 +352,8 @@ watch(
                                 v-if="option.entity.imageUrl"
                                 :src="option.entity.imageUrl"
                                 :alt="option.entity.name"
-                                class="rounded-full object-cover shadow-lg ring-2 ring-white/70 hover:ring-amber-400"
+                                class="object-cover shadow-lg ring-2 ring-white/70 hover:ring-amber-400"
+                                :class="isTile(option.entity) ? 'rounded-md' : 'rounded-full'"
                                 :style="{ width: `${WHEEL_AVATAR}px`, height: `${WHEEL_AVATAR}px` }"
                             >
                             <span
@@ -368,7 +399,7 @@ watch(
                     <button
                         v-else-if="tokenAtTarget"
                         type="button"
-                        title="Remove token"
+                        :title="isTile(tokenAtTarget) ? 'Remove tile' : 'Remove token'"
                         class="absolute flex size-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-red-600 text-white shadow-lg hover:bg-red-500"
                         @click.stop="removeAtTarget"
                     >

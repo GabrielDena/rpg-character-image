@@ -4,7 +4,7 @@
  */
 import type * as schema from '../../server/db/schema';
 
-export type { TrackingCardType } from '../../server/db/schema';
+export type { GridTokenKind, TrackingCardType } from '../../server/db/schema';
 
 export type System = schema.System;
 export type Adventure = Omit<schema.Adventure, 'deletedAt'>;
@@ -17,5 +17,6 @@ export type TrackingCard = schema.TrackingCard;
 /** API responses add a public URL to image rows. */
 export type CharacterImage = schema.CharacterImage & { url?: string | null };
 export type Item = schema.Item & { url?: string | null };
+export type Tile = schema.Tile & { url: string };
 /** The groups list carries the ids of the (non-deleted) members. */
 export type CharacterGroup = schema.CharacterGroup & { memberIds?: string[] };

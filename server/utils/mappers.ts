@@ -1,4 +1,4 @@
-import type { backgrounds, items } from '../db/schema';
+import type { backgrounds, items, tiles } from '../db/schema';
 
 export function toBackgroundWithUrls(bg: typeof backgrounds.$inferSelect) {
     return {
@@ -13,4 +13,8 @@ export function toItemWithUrl(item: typeof items.$inferSelect) {
         ...item,
         url: item.storagePath ? getPublicUrl(item.storagePath) : null,
     };
+}
+
+export function toTileWithUrl(tile: typeof tiles.$inferSelect) {
+    return { ...tile, url: getPublicUrl(tile.storagePath) };
 }

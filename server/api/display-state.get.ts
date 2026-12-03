@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm';
-import type { DisplayState } from '../db/schema';
+import type { DisplayState, GridTokenKind } from '../db/schema';
 import {
     adventures,
     backgrounds,
@@ -8,6 +8,7 @@ import {
     displayState,
     items as itemsTable,
     systems,
+    tiles as tilesTable,
     trackingCards,
     useDb,
 } from '../db';
@@ -17,7 +18,7 @@ type Db = ReturnType<typeof useDb>;
 /** Tokens saved before items existed were `{ characterId, col, row }`; read them as character tokens. */
 function normalizeGridTokens(raw: unknown): NonNullable<DisplayState['gridTokens']> {
     if (!Array.isArray(raw)) return [];
-    return raw.map((t: { kind?: 'character' | 'item'; refId?: string; characterId?: string; col: number; row: number }) => ({
+    return raw.map((t: { kind?: GridTokenKind; refId?: string; characterId?: string; col: number; row: number }) => ({
         kind: t.kind ?? 'character',
         refId: (t.refId ?? t.characterId)!,
         col: t.col,
@@ -26,7 +27,13 @@ function normalizeGridTokens(raw: unknown): NonNullable<DisplayState['gridTokens
 }
 
 /** Display settings shared by every response shape; falls back to defaults when no row exists. */
-function settingsFields(state: DisplayState | undefined, activeIds: string[], activeItemIds: string[]) {
+function settingsFields(
+    state: DisplayState | undefined,
+    activeIds: string[],
+    activeItemIds: string[],
+    tileIds: string[]
+) {
+    const refIdsByKind: Record<GridTokenKind, string[]> = { character: activeIds, item: activeItemIds, tile: tileIds };
     const tableSeats = state?.tableSeats ?? 4;
     return {
         galleryFitMode: (state?.galleryFitMode ?? 'cover') as 'cover' | 'contain',
@@ -42,10 +49,8 @@ function settingsFields(state: DisplayState | undefined, activeIds: string[], ac
         trackingCardsScale: state?.trackingCardsScale ?? 3,
         showGrid: state?.showGrid ?? false,
         gridColumns: state?.gridColumns ?? 20,
-        // Tokens whose character/item left the scene (or was deleted) are dropped.
-        gridTokens: normalizeGridTokens(state?.gridTokens).filter((t) =>
-            (t.kind === 'character' ? activeIds : activeItemIds).includes(t.refId)
-        ),
+        // Tokens whose character/item left the scene, or whose tile was deleted, are dropped.
+        gridTokens: normalizeGridTokens(state?.gridTokens).filter((t) => refIdsByKind[t.kind]?.includes(t.refId)),
         useAltBackground: state?.useAltBackground ?? false,
         hiddenCharacterIds: state?.hiddenCharacterIds ?? [],
         hiddenTrackingCardIds: state?.hiddenTrackingCardIds ?? [],
@@ -63,8 +68,9 @@ function emptyDisplayResponse(state: DisplayState | undefined) {
         activeItemIds: [] as string[],
         activeItems: [],
         selectedBackground: null,
-        ...settingsFields(state, [], []),
+        ...settingsFields(state, [], [], []),
         trackingCards: [],
+        tiles: [],
     };
 }
 
@@ -105,6 +111,16 @@ async function resolveActiveItems(db: Db, adventureId: string, itemIds: string[]
         ...item,
         url: item.storagePath ? getPublicUrl(item.storagePath) : null,
     }));
+}
+
+/** Every tile of the adventure: any of them can be laid on the grid. */
+async function resolveTiles(db: Db, adventureId: string) {
+    const rows = await db
+        .select({ id: tilesTable.id, name: tilesTable.name, section: tilesTable.section, storagePath: tilesTable.storagePath })
+        .from(tilesTable)
+        .where(eq(tilesTable.adventureId, adventureId))
+        .orderBy(tilesTable.section, tilesTable.name);
+    return rows.map(({ storagePath, ...tile }) => ({ ...tile, url: getPublicUrl(storagePath) }));
 }
 
 async function resolveSelectedBackground(db: Db, adventureId: string, backgroundId: string | null) {
@@ -163,12 +179,13 @@ export default defineEventHandler(async () => {
     const storedIds = state.activeCharacterIds ?? [];
     const storedItemIds = state.activeItemIds ?? [];
 
-    const [activeCharacters, activeItems, selectedBackground, enrichedTrackingCards] = await Promise.all([
+    const [activeCharacters, activeItems, selectedBackground, enrichedTrackingCards, tiles] = await Promise.all([
         // Scoped to the adventure: ids left over from the previous campaign must not show up after a switch.
         resolveActiveCharacters(db, adventureId, storedIds),
         resolveActiveItems(db, adventureId, storedItemIds),
         resolveSelectedBackground(db, adventureId, state.selectedBackgroundId),
         resolveTrackingCards(db, adventureId),
+        resolveTiles(db, adventureId),
     ]);
 
     // Soft-deleted characters/items drop out of the active lists too.
@@ -184,7 +201,8 @@ export default defineEventHandler(async () => {
         activeItemIds: itemIds,
         activeItems,
         selectedBackground,
-        ...settingsFields(state, ids, itemIds),
+        ...settingsFields(state, ids, itemIds, tiles.map((t) => t.id)),
         trackingCards: enrichedTrackingCards,
+        tiles,
     };
 });
