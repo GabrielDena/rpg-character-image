@@ -14,6 +14,7 @@ const PLAYER_ROUTES: Array<[method: string, path: RegExp]> = [
     ['POST', /^\/api\/character-images$/],
     ['DELETE', /^\/api\/character-images\/[^/]+$/],
     ['PATCH', /^\/api\/character-images\/[^/]+\/set-default$/],
+    ['GET', /^\/api\/character-items$/],
 ];
 
 /** Every API route requires a signed-in DM or a player in an open room. The websocket and static assets stay open. */

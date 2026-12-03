@@ -10,6 +10,8 @@ const toast = useToast();
 const room = ref<PlayerRoom | null>(null);
 const busy = ref(false);
 
+const qrShown = ref(false);
+
 const joinUrl = computed(() => (room.value ? `${window.location.origin}/join?code=${room.value.code}` : ''));
 
 async function fetchRoom() {
@@ -17,6 +19,24 @@ async function fetchRoom() {
         room.value = (await $fetch<{ room: PlayerRoom | null }>('/api/rooms/current')).room;
     } catch {
         // non-fatal
+    }
+}
+
+async function fetchQrShown() {
+    try {
+        qrShown.value = (await $fetch<{ showRoomQr?: boolean }>('/api/display-state')).showRoomQr ?? false;
+    } catch {
+        // non-fatal
+    }
+}
+
+async function toggleQr() {
+    const next = !qrShown.value;
+    try {
+        await $fetch('/api/display-state', { method: 'PATCH', body: { showRoomQr: next } });
+        qrShown.value = next;
+    } catch {
+        toast.add({ title: 'Could not update the display', color: 'error' });
     }
 }
 
@@ -41,6 +61,7 @@ async function closeRoom() {
     try {
         await $fetch(`/api/rooms/${room.value.id}`, { method: 'DELETE' });
         room.value = null;
+        qrShown.value = false;
     } catch {
         toast.add({ title: 'Could not close the room', color: 'error' });
     } finally {
@@ -57,7 +78,14 @@ async function copyLink() {
     }
 }
 
-onMounted(fetchRoom);
+onMounted(() => {
+    void fetchRoom();
+    void fetchQrShown();
+});
+
+// Another DM tab (or closing the room) can change it.
+const store = useAppStore();
+watch(() => store.displayStateVersion, fetchQrShown);
 </script>
 
 <template>
@@ -65,6 +93,16 @@ onMounted(fetchRoom);
         v-if="room"
         class="flex items-center gap-2"
     >
+        <UButton
+            size="sm"
+            :color="qrShown ? 'primary' : 'neutral'"
+            :variant="qrShown ? 'soft' : 'ghost'"
+            icon="i-heroicons-qr-code"
+            :aria-label="qrShown ? 'Hide QR code on the display' : 'Show QR code on the display'"
+            :title="qrShown ? 'Hide QR code on the display' : 'Show QR code on the display'"
+            :aria-pressed="qrShown"
+            @click="toggleQr"
+        />
         <div class="text-right leading-tight">
             <p class="text-[10px] tracking-widest text-gray-500 uppercase">
                 Room · {{ room.adventureName }}

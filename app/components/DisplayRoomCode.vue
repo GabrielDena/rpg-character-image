@@ -1,18 +1,27 @@
 <script setup lang="ts">
+import { renderSVG } from 'uqr';
 import type { PlayerRoom } from '~/composables/usePlayer';
 
+const props = defineProps<{
+    /** The DM asked for the QR code: it stays up until they turn it off. */
+    pinned?: boolean;
+}>();
+
 const open = ref(false);
+const visible = computed(() => open.value || !!props.pinned);
 const loading = ref(false);
 const room = ref<PlayerRoom | null>(null);
 
 const joinHost = computed(() => (import.meta.client ? `${window.location.host}/join` : '/join'));
 
-async function toggle() {
-    if (open.value) {
-        open.value = false;
-        return;
-    }
-    open.value = true;
+/** Links straight to the room, so scanning the code skips typing it. */
+const qrSrc = computed(() =>
+    room.value && import.meta.client
+        ? `data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(`${window.location.origin}/join?code=${room.value.code}`, { border: 2, ecc: 'M' }))}`
+        : ''
+);
+
+async function loadRoom() {
     loading.value = true;
     try {
         room.value = (await $fetch<{ room: PlayerRoom | null }>('/api/rooms/current')).room;
@@ -22,6 +31,28 @@ async function toggle() {
         loading.value = false;
     }
 }
+
+function toggle() {
+    if (open.value) {
+        open.value = false;
+        return;
+    }
+    open.value = true;
+    void loadRoom();
+}
+
+function dismiss() {
+    if (!props.pinned) open.value = false;
+}
+
+// A pinned overlay may outlive the room it was opened for, so reload whenever it appears.
+watch(
+    () => props.pinned,
+    (pinned) => {
+        if (pinned) void loadRoom();
+    },
+    { immediate: true }
+);
 </script>
 
 <template>
@@ -39,9 +70,10 @@ async function toggle() {
 
     <Transition name="room-fade">
         <div
-            v-if="open"
-            class="absolute inset-0 z-[55] flex cursor-pointer items-center justify-center bg-black/85"
-            @click="open = false"
+            v-if="visible"
+            class="absolute inset-0 z-[55] flex items-center justify-center bg-black/85"
+            :class="pinned ? '' : 'cursor-pointer'"
+            @click="dismiss"
         >
             <UIcon
                 v-if="loading"
@@ -50,12 +82,18 @@ async function toggle() {
             />
             <div
                 v-else-if="room"
-                class="text-center"
+                class="flex max-h-full flex-col items-center px-6 text-center"
             >
                 <p class="text-lg tracking-widest text-gray-400 uppercase">Join {{ room.adventureName }}</p>
-                <p class="mt-4 font-mono text-8xl font-bold tracking-[0.3em] text-violet-300">{{ room.code }}</p>
-                <p class="mt-6 text-xl text-gray-300">
-                    Open <span class="font-mono text-white">{{ joinHost }}</span> on your phone
+                <img
+                    v-if="qrSrc"
+                    :src="qrSrc"
+                    :alt="`QR code to join room ${room.code}`"
+                    class="mt-5 aspect-square w-[min(45vh,80vw)] rounded-2xl bg-white p-2"
+                >
+                <p class="mt-5 font-mono text-6xl font-bold tracking-[0.3em] text-violet-300">{{ room.code }}</p>
+                <p class="mt-4 text-xl text-gray-300">
+                    Scan the code, or open <span class="font-mono text-white">{{ joinHost }}</span>
                 </p>
             </div>
             <p

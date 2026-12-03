@@ -124,6 +124,7 @@ export const displayState = pgTable('display_state', {
     trackingCardsScale: integer('tracking_cards_scale').default(3).notNull(),
     hiddenTrackingCardIds: uuid('hidden_tracking_card_ids').array().default([]).notNull(),
     showGrid: boolean('show_grid').default(false).notNull(),
+    showRoomQr: boolean('show_room_qr').default(false).notNull(),
     gridColumns: integer('grid_columns').default(20).notNull(),
     gridTokens: json('grid_tokens').$type<{ kind: GridTokenKind; refId: string; col: number; row: number }[]>().default([]).notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -279,3 +280,23 @@ export const rooms = pgTable('rooms', {
 ]);
 
 export type Room = typeof rooms.$inferSelect;
+
+/** A PC's inventory: which adventure items they carry, and how many. Deleting the item or character removes the row. */
+export const characterItems = pgTable('character_items', {
+    id: uuid('id').defaultRandom().primaryKey(),
+    characterId: uuid('character_id')
+        .notNull()
+        .references(() => characters.id, { onDelete: 'cascade' }),
+    itemId: uuid('item_id')
+        .notNull()
+        .references(() => items.id, { onDelete: 'cascade' }),
+    quantity: integer('quantity').default(1).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => [
+    unique('character_items_character_item_unique').on(t.characterId, t.itemId),
+    index('character_items_item_id_idx').on(t.itemId),
+    check('character_items_quantity_check', sql`${t.quantity} > 0`),
+]);
+
+export type CharacterItem = typeof characterItems.$inferSelect;
+export type NewCharacterItem = typeof characterItems.$inferInsert;

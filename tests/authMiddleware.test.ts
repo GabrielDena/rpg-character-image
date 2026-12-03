@@ -45,6 +45,7 @@ describe('auth middleware', () => {
             ['POST', '/api/character-images'],
             ['DELETE', '/api/character-images/img'],
             ['PATCH', '/api/character-images/img/set-default'],
+            ['GET', '/api/character-items?characterId=abc'],
         ]) {
             await expect(call(m!, p!)).resolves.toBeDefined();
         }

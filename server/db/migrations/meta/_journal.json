@@ -246,6 +246,20 @@
       "when": 1796273013003,
       "tag": "0034_peaceful_adam_warlock",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796307131409,
+      "tag": "0035_fantastic_nicolaos",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796308637433,
+      "tag": "0036_blushing_george_stacy",
+      "breakpoints": true
     }
   ]
 }

@@ -8,8 +8,15 @@ export type PayloadTypes =
     | 'tracking-card-updated'
     | 'adventure-content-updated';
 
-/** Adventure lists other screens may hold (the session keeps backgrounds, locations and items). */
-export type AdventureContent = 'backgrounds' | 'locations' | 'items' | 'item-categories' | 'character-groups' | 'tiles';
+/** Adventure lists other screens may hold (the session keeps backgrounds, locations and items; phones keep inventories). */
+export type AdventureContent =
+    | 'backgrounds'
+    | 'locations'
+    | 'items'
+    | 'item-categories'
+    | 'character-groups'
+    | 'tiles'
+    | 'inventory';
 
 interface BasePayload {
     type: PayloadTypes;

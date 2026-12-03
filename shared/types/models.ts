@@ -18,5 +18,7 @@ export type TrackingCard = schema.TrackingCard;
 export type CharacterImage = schema.CharacterImage & { url?: string | null };
 export type Item = schema.Item & { url?: string | null };
 export type Tile = schema.Tile & { url: string };
+/** One line of a character's inventory, with the item and its category name. */
+export type InventoryEntry = schema.CharacterItem & { item: Item; categoryName: string | null };
 /** The groups list carries the ids of the (non-deleted) members. */
 export type CharacterGroup = schema.CharacterGroup & { memberIds?: string[] };

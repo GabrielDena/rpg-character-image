@@ -22,6 +22,7 @@ const bodySchema = z.object({
     showTrackingCards: z.boolean().optional(),
     trackingCardsScale: z.number().int().min(1).max(5).optional(),
     showGrid: z.boolean().optional(),
+    showRoomQr: z.boolean().optional(),
     gridColumns: z.number().int().min(8).max(40).optional(),
     gridTokens: z
         .array(z.object({ kind: z.enum(GRID_TOKEN_KINDS), refId: uuid, col: z.number().int().min(0).max(200), row: z.number().int().min(0).max(200) }))

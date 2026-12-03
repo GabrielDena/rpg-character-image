@@ -50,7 +50,7 @@ export const useSyncSocket = () => {
                 store.notify('display');
                 store.notify('scenes');
                 store.notify('tracking-cards');
-                for (const content of ['backgrounds', 'locations', 'items'] as const) store.notifyContent(null, content);
+                for (const content of ['backgrounds', 'locations', 'items', 'inventory'] as const) store.notifyContent(null, content);
             }
             hasConnected = true;
         },

@@ -59,6 +59,8 @@ export interface DisplayState {
     showTrackingCards: boolean;
     trackingCardsScale: number;
     showGrid: boolean;
+    /** The DM asked for the join QR code to be shown on the display. */
+    showRoomQr: boolean;
     gridColumns: number;
     gridTokens: GridToken[];
     useAltBackground: boolean;

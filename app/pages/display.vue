@@ -27,6 +27,7 @@ const state = ref<DisplayState>({
     showTrackingCards: false,
     trackingCardsScale: 3,
     showGrid: false,
+    showRoomQr: false,
     gridColumns: 20,
     gridTokens: [],
     tiles: [],
@@ -385,7 +386,7 @@ const imageStyle = computed<CSSProperties>(() => {
             />
         </Transition>
 
-        <DisplayRoomCode />
+        <DisplayRoomCode :pinned="state.showRoomQr" />
 
         <SceneTransitionOverlay
             v-if="transitionPhase !== 'idle'"

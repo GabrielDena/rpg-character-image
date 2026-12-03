@@ -48,6 +48,7 @@ function settingsFields(
         showTrackingCards: state?.showTrackingCards ?? false,
         trackingCardsScale: state?.trackingCardsScale ?? 3,
         showGrid: state?.showGrid ?? false,
+        showRoomQr: state?.showRoomQr ?? false,
         gridColumns: state?.gridColumns ?? 20,
         // Tokens whose character/item left the scene, or whose tile was deleted, are dropped.
         gridTokens: normalizeGridTokens(state?.gridTokens).filter((t) => refIdsByKind[t.kind]?.includes(t.refId)),
