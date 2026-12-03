@@ -99,14 +99,45 @@ const { activeAdventureId, activeAdventure, activeSystem, settingAdventure, setA
         },
     });
 
+const { patchDisplayState } = useDisplayPatch();
+const showError = useErrorToast();
+
+/** Applies a saved scene in one PATCH: one broadcast and one transition on the display, no races. */
 async function onApplyScene(scene: SavedScene) {
-    await onSceneUpdated(scene.characterIds, true);
-    await onBackgroundSelected(scene.backgroundId);
-    if (scene.useAltBackground !== useAltBackground.value) await onToggleAltBackground();
-    if (scene.displayMode === 'table') {
-        await onSetTable({ shape: scene.tableShape, seats: scene.tableSeats, sideSeats: scene.tableSideSeats });
-    } else {
-        await onSetScene();
+    const ids = scene.characterIds;
+    const hidden = hiddenCharacterIds.value.filter((id) => ids.includes(id));
+    const isTable = scene.displayMode === 'table';
+    savingScene.value = true;
+    try {
+        await patchDisplayState({
+            activeCharacterIds: ids,
+            hiddenCharacterIds: hidden,
+            selectedBackgroundId: scene.backgroundId,
+            useAltBackground: scene.useAltBackground,
+            displayMode: scene.displayMode,
+            ...(isTable && {
+                tableShape: scene.tableShape,
+                tableSeats: scene.tableSeats,
+                tableSideSeats: scene.tableSideSeats,
+            }),
+            withTransition: true,
+        });
+        activeCharacterIds.value = ids;
+        activeCharacters.value = allCharacters.value.filter((c) => ids.includes(c.id));
+        hiddenCharacterIds.value = hidden;
+        selectedBackground.value = allBackgrounds.value.find((b) => b.id === scene.backgroundId) ?? null;
+        useAltBackground.value = scene.useAltBackground;
+        store.setAltBackground(scene.useAltBackground);
+        displayMode.value = scene.displayMode;
+        if (isTable) {
+            tableShape.value = scene.tableShape;
+            tableSeats.value = scene.tableSeats;
+            tableSideSeats.value = scene.tableSideSeats;
+        }
+    } catch (e: unknown) {
+        showError('Failed to apply scene', e);
+    } finally {
+        savingScene.value = false;
     }
 }
 
