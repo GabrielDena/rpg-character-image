@@ -67,7 +67,8 @@ const placed = computed(() =>
     props.tokens
         .map((token) => ({ token, entity: entityByKey.value.get(keyOf(token)) }))
         .filter((t): t is { token: GridToken; entity: TokenEntity } => !!t.entity)
-        .filter(({ token }) => (token.col + 1) * props.cellSize <= props.containerWidth + 1)
+        // Hide tokens that no longer fit after a resize or a grid-size change (they come back when they fit).
+        .filter(({ token }) => cellAt((token.col + 0.5) * props.cellSize, (token.row + 0.5) * props.cellSize) !== null)
 );
 
 // ── Wheel ────────────────────────────────────────────────────────────────────
@@ -194,7 +195,10 @@ function onTokenUp(e: PointerEvent) {
 watch(
     () => props.interactive,
     (v) => {
-        if (!v) closeWheel();
+        if (!v) {
+            closeWheel();
+            drag.value = null;
+        }
     }
 );
 </script>
