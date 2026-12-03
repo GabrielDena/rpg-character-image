@@ -232,6 +232,13 @@
       "when": 1796256427769,
       "tag": "0032_clever_power_man",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796265377108,
+      "tag": "0033_swift_darkhawk",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CSSProperties } from 'vue';
-import type { DisplayCharacter, DisplayState } from '~/types/display';
+import type { DisplayCharacter, DisplayState, GridToken } from '~/types/display';
 
 const state = ref<DisplayState>({
     activeAdventureId: null,
@@ -28,6 +28,7 @@ const state = ref<DisplayState>({
     trackingCardsScale: 3,
     showGrid: false,
     gridColumns: 20,
+    gridTokens: [],
 });
 
 const container = ref<HTMLElement | null>(null);
@@ -161,6 +162,30 @@ const gridStyle = computed<CSSProperties>(() => {
     };
 });
 
+const gridCellSize = computed(() => Math.max(1, containerWidth.value / (state.value.gridColumns || 20)));
+
+/** Places (or moves) a character's token; one token per character, one per cell. */
+async function placeToken(token: GridToken) {
+    const tokens = state.value.gridTokens.filter(
+        (t) => t.characterId !== token.characterId && !(t.col === token.col && t.row === token.row)
+    );
+    await persistTokens([...tokens, token]);
+}
+
+function removeToken(characterId: string) {
+    return persistTokens(state.value.gridTokens.filter((t) => t.characterId !== characterId));
+}
+
+/** Optimistic update; re-syncs from the server if the save fails. */
+async function persistTokens(tokens: GridToken[]) {
+    state.value = { ...state.value, gridTokens: tokens };
+    try {
+        await $fetch('/api/display-state', { method: 'PATCH', body: { gridTokens: tokens } });
+    } catch {
+        await fetchState();
+    }
+}
+
 // ── Image style ──────────────────────────────────────────────────────────────
 const imageStyle = computed<CSSProperties>(() => {
     if (!containerHeight.value) return {};
@@ -226,9 +251,23 @@ const imageStyle = computed<CSSProperties>(() => {
         <Transition name="fade">
             <div
                 v-if="state.showGrid"
-                class="pointer-events-none absolute inset-0 z-20"
-                :style="gridStyle"
-            />
+                class="absolute inset-0 z-20"
+            >
+                <div
+                    class="pointer-events-none absolute inset-0"
+                    :style="gridStyle"
+                />
+                <DisplayGridTokens
+                    :cell-size="gridCellSize"
+                    :container-width="containerWidth"
+                    :container-height="containerHeight"
+                    :tokens="state.gridTokens ?? []"
+                    :characters="state.activeCharacters"
+                    :interactive="displayMode === 'scene'"
+                    @place="placeToken"
+                    @remove="removeToken"
+                />
+            </div>
         </Transition>
 
         <!-- Lightbox (scene only) -->

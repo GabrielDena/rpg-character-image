@@ -31,6 +31,8 @@ function settingsFields(state: DisplayState | undefined, activeIds: string[]) {
         trackingCardsScale: state?.trackingCardsScale ?? 3,
         showGrid: state?.showGrid ?? false,
         gridColumns: state?.gridColumns ?? 20,
+        // Tokens of characters that left the scene (or were deleted) are dropped.
+        gridTokens: (state?.gridTokens ?? []).filter((t) => activeIds.includes(t.characterId)),
         useAltBackground: state?.useAltBackground ?? false,
         hiddenCharacterIds: state?.hiddenCharacterIds ?? [],
         hiddenTrackingCardIds: state?.hiddenTrackingCardIds ?? [],

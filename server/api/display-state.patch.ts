@@ -23,6 +23,10 @@ const bodySchema = z.object({
     trackingCardsScale: z.number().int().min(1).max(5).optional(),
     showGrid: z.boolean().optional(),
     gridColumns: z.number().int().min(8).max(40).optional(),
+    gridTokens: z
+        .array(z.object({ characterId: uuid, col: z.number().int().min(0).max(200), row: z.number().int().min(0).max(200) }))
+        .max(100)
+        .optional(),
     useAltBackground: z.boolean().optional(),
     hiddenCharacterIds: z.array(uuid).optional(),
     hiddenTrackingCardIds: z.array(uuid).optional(),

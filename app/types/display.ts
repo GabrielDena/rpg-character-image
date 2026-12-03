@@ -9,6 +9,13 @@ export interface DisplayTrackingCard extends TrackingCard {
     characterAvatarUrl?: string | null;
 }
 
+/** A character avatar placed on a grid cell (0-based column/row from the top-left). */
+export interface GridToken {
+    characterId: string;
+    col: number;
+    row: number;
+}
+
 export interface DisplayCharacter extends CharacterWithUrl {
     profileImageUrl: string | null;
 }
@@ -44,6 +51,7 @@ export interface DisplayState {
     trackingCardsScale: number;
     showGrid: boolean;
     gridColumns: number;
+    gridTokens: GridToken[];
     useAltBackground: boolean;
     hiddenCharacterIds: string[];
     hiddenTrackingCardIds: string[];

@@ -1,0 +1,1 @@
+ALTER TABLE "display_state" ADD COLUMN "grid_tokens" json DEFAULT '[]'::json NOT NULL;
