@@ -69,7 +69,7 @@ const allActive = computed(() => props.characters.length > 0 && props.characters
                             :src="character.avatarUrl"
                             :alt="character.name"
                             class="size-full object-cover"
-                        />
+                        >
                         <div
                             v-else
                             class="flex size-full items-center justify-center"

@@ -191,7 +191,7 @@ function confirm() {
                                     :src="character.avatarUrl"
                                     :alt="character.name"
                                     class="size-full object-cover"
-                                />
+                                >
                                 <div
                                     v-else
                                     class="flex size-full items-center justify-center"

@@ -224,7 +224,7 @@ onMounted(fetchBackgrounds);
                                     :src="bg.url"
                                     :alt="bg.name"
                                     class="size-full object-cover"
-                                />
+                                >
                             </div>
 
                             <div class="min-w-0 flex-1 text-left">

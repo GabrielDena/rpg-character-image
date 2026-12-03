@@ -170,7 +170,7 @@ function close() {
                                 :src="previewUrl"
                                 class="size-full object-cover"
                                 alt="Default background preview"
-                            />
+                            >
                             <div
                                 v-else
                                 class="flex size-full flex-col items-center justify-center gap-2 text-gray-500"
@@ -195,7 +195,7 @@ function close() {
                             accept="image/*"
                             class="hidden"
                             @change="handleFileSelect"
-                        />
+                        >
                     </div>
 
                     <!-- Alternative image -->
@@ -220,7 +220,7 @@ function close() {
                                 :src="altPreviewUrl"
                                 class="size-full object-cover"
                                 alt="Alternative background preview"
-                            />
+                            >
                             <div
                                 v-else
                                 class="flex size-full flex-col items-center justify-center gap-2 text-gray-500"
@@ -245,7 +245,7 @@ function close() {
                             accept="image/*"
                             class="hidden"
                             @change="handleAltFileSelect"
-                        />
+                        >
                     </div>
                 </div>
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 defineOptions({ inheritAttrs: false });
 
-const show = defineModel();
+const show = defineModel<boolean>();
 
 const props = defineProps<{
     galleryFitMode: 'cover' | 'contain';

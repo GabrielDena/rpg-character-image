@@ -197,7 +197,7 @@ onUnmounted(() => {
                             cursor: activePointers.size > 0 ? 'grabbing' : 'grab',
                         }"
                         @load="onImageLoad"
-                    />
+                    >
 
                     <!-- Circle spotlight overlay (box-shadow punch-out) -->
                     <div

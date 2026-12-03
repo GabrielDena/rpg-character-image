@@ -231,7 +231,7 @@ onMounted(fetchCharacters);
                                 :src="characterMap.get(memberId)!.avatarUrl!"
                                 :alt="characterMap.get(memberId)?.name"
                                 class="size-full object-cover"
-                            />
+                            >
                             <UIcon
                                 v-else
                                 name="i-heroicons-user"

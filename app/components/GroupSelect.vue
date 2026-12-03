@@ -102,7 +102,7 @@ function onBlur() {
                 @focus="open = true"
                 @blur="onBlur"
                 @keydown="onKeydown"
-            />
+            >
         </div>
 
         <div

@@ -203,7 +203,7 @@ const imageStyle = computed<CSSProperties>(() => {
                     class="block w-full cursor-pointer"
                     :style="imageStyle"
                     @click="openLightbox(character)"
-                />
+                >
             </div>
         </Transition>
 
@@ -219,7 +219,7 @@ const imageStyle = computed<CSSProperties>(() => {
                     :alt="focusedCharacter.name"
                     class="max-h-full max-w-full object-contain"
                     @click.stop
-                />
+                >
             </div>
         </Transition>
 
@@ -243,7 +243,7 @@ const imageStyle = computed<CSSProperties>(() => {
                                 :alt="item.name"
                                 class="block w-full"
                                 :style="{ maxHeight: itemImageMaxHeight, objectFit: 'contain' }"
-                            />
+                            >
                             <div
                                 v-else
                                 class="flex h-48 items-center justify-center"

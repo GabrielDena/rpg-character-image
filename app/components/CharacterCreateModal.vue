@@ -467,7 +467,7 @@ async function editCharacter() {
                                 :src="avatarPreviewUrl"
                                 alt="Avatar preview"
                                 class="size-full object-cover"
-                            />
+                            >
                             <UIcon
                                 v-else
                                 name="i-heroicons-camera"
@@ -492,7 +492,7 @@ async function editCharacter() {
                             accept="image/*"
                             class="hidden"
                             @change="handleAvatarSelect"
-                        />
+                        >
                     </div>
                 </UFormField>
 
@@ -529,7 +529,7 @@ async function editCharacter() {
                                         alt="Character image"
                                         class="size-full cursor-pointer object-cover"
                                         @click="setExistingDefault(img)"
-                                    />
+                                    >
                                 </div>
                                 <div
                                     class="absolute -top-1.5 -left-1.5 flex size-5 cursor-pointer items-center justify-center rounded-full"
@@ -576,7 +576,7 @@ async function editCharacter() {
                                         :alt="img.file.name"
                                         class="size-full cursor-pointer object-cover"
                                         @click="setPendingDefault(img.uid)"
-                                    />
+                                    >
                                 </div>
                                 <div
                                     class="absolute -top-1.5 -left-1.5 flex size-5 cursor-pointer items-center justify-center rounded-full"
@@ -643,14 +643,14 @@ async function editCharacter() {
                             multiple
                             class="hidden"
                             @change="handleImagesSelect"
-                        />
+                        >
                         <input
                             ref="removeBgInputRef"
                             type="file"
                             accept="image/*"
                             class="hidden"
                             @change="handleRemoveBgSelect"
-                        />
+                        >
                     </div>
                 </UFormField>
 

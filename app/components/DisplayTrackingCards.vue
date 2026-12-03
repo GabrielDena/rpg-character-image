@@ -67,7 +67,7 @@ const visibleCards = computed(() => props.cards.filter((c) => !props.hiddenIds.i
                     <img
                         :src="card.characterAvatarUrl"
                         class="size-full object-cover"
-                    />
+                    >
                 </div>
 
                 <div class="min-w-0 flex-1">

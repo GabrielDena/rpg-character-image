@@ -187,7 +187,7 @@ function confirm() {
                                 min="1"
                                 max="30"
                                 class="w-full rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-gray-100 outline-none ring-1 ring-gray-700 focus:ring-primary-500"
-                            />
+                            >
                         </div>
                         <div
                             v-if="selectedShape === 'rectangle'"
@@ -200,7 +200,7 @@ function confirm() {
                                 min="0"
                                 :max="Math.floor(customSeats / 2)"
                                 class="w-full rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-gray-100 outline-none ring-1 ring-gray-700 focus:ring-primary-500"
-                            />
+                            >
                         </div>
                     </div>
                 </div>

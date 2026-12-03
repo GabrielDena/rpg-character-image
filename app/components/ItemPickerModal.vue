@@ -101,7 +101,7 @@ function confirm() {
                                     :src="item.url"
                                     :alt="item.name"
                                     class="size-full object-cover"
-                                />
+                                >
                                 <div
                                     v-else
                                     class="flex size-full items-center justify-center"

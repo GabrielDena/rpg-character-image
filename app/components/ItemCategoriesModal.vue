@@ -114,7 +114,7 @@ async function deleteCategory(cat: ItemCategory) {
                         class="min-w-0 flex-1 rounded-md bg-gray-700 px-2 py-1 text-sm text-gray-100 ring-1 ring-violet-500 outline-none"
                         @keyup.enter="addCategory"
                         @keyup.escape="cancelAdd"
-                    />
+                    >
                     <UButton
                         size="xs"
                         variant="ghost"
@@ -156,7 +156,7 @@ async function deleteCategory(cat: ItemCategory) {
                             @keyup.enter="saveEdit(cat)"
                             @keyup.escape="cancelEdit"
                             @blur="cancelEdit"
-                        />
+                        >
                         <p
                             v-else
                             class="truncate text-sm text-gray-200"

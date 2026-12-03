@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { Location } from '#shared/types/models';
 import type { BackgroundWithUrl } from '~/types/background';
-const show = defineModel();
+const show = defineModel<boolean>();
 
 defineProps<{
     backgrounds: BackgroundWithUrl[];
@@ -79,7 +79,7 @@ const bgSelectorOpen = ref<boolean>(false);
                         :src="selectedBackground.url"
                         :alt="selectedBackground.name"
                         class="size-16 object-cover"
-                    />
+                    >
                     <span class="text-sm">
                         {{ selectedBackground.name }}
                     </span>

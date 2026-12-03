@@ -154,7 +154,7 @@ async function confirmDelete() {
                                 :src="previewUrl"
                                 alt="Item image"
                                 class="size-full object-cover"
-                            />
+                            >
                             <div
                                 v-else
                                 class="flex size-full items-center justify-center"
@@ -193,7 +193,7 @@ async function confirmDelete() {
                             accept="image/*"
                             class="hidden"
                             @change="handleFileSelect"
-                        />
+                        >
                     </div>
                 </UFormField>
 

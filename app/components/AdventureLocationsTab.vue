@@ -123,7 +123,7 @@ async function deleteLocation(loc: Location) {
                 class="min-w-0 flex-1 rounded-md bg-gray-700 px-2 py-1 text-sm text-gray-100 ring-1 ring-violet-500 outline-none"
                 @keyup.enter="addLocation"
                 @keyup.escape="cancelAdd"
-            />
+            >
             <UButton
                 size="xs"
                 variant="ghost"
@@ -195,7 +195,7 @@ async function deleteLocation(loc: Location) {
                         @keyup.enter="saveEdit(loc)"
                         @keyup.escape="cancelEdit"
                         @blur="cancelEdit"
-                    />
+                    >
                     <p
                         v-else
                         class="truncate text-sm text-gray-200"

@@ -62,7 +62,7 @@ function deleteScene() {
                 v-model="sceneName"
                 class="w-full bg-transparent font-semibold text-gray-100 outline-none placeholder:text-gray-500"
                 placeholder="Scene name"
-            />
+            >
         </template>
 
         <template #body>
@@ -86,7 +86,7 @@ function deleteScene() {
                                     :src="character.avatarUrl"
                                     :alt="character.name"
                                     class="size-full object-cover"
-                                />
+                                >
                                 <div
                                     v-else
                                     class="flex size-full items-center justify-center"
