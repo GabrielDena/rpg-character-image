@@ -4,7 +4,7 @@ import type { SavedScene } from '~/types/scene';
 
 const store = useAppStore();
 const loadingState = ref(false);
-const showPanelContent = ref(true);
+const showItemsModal = ref(false);
 
 const {
     allCharacters,
@@ -57,7 +57,12 @@ const {
     tableSeats,
     tableSideSeats,
     savingTableConfig,
+    showGrid,
+    savingShowGrid,
+    gridColumns,
     useAltBackground,
+    toggleShowGrid,
+    cycleGridSize,
     toggleShowItems,
     toggleShowTrackingCards,
     toggleShowCharacters,
@@ -173,15 +178,9 @@ onMounted(async () => {
         <template v-else>
             <!-- Header -->
             <div class="flex shrink-0 items-center justify-between gap-3 border-b border-gray-800 bg-gray-900 px-4 py-3">
-                <h1 class="text-base font-semibold text-gray-100">Session</h1>
-                <SessionRoom :adventure-id="activeAdventureId" />
-            </div>
-
-            <div class="flex min-h-0 flex-1 flex-col gap-3 p-4">
-                <!-- Rows 1–2: campaign (7), background (4) + display (3) -->
-                <div class="grid shrink-0 grid-cols-7 gap-3">
+                <div class="flex min-w-0 items-center gap-4">
+                    <h1 class="text-base font-semibold text-gray-100">Session</h1>
                     <SessionCampaignSelector
-                        class="col-span-7"
                         :active-adventure-id="activeAdventureId"
                         :active-adventure="activeAdventure"
                         :active-system="activeSystem"
@@ -189,9 +188,16 @@ onMounted(async () => {
                         @select="onAdventureSelected"
                         @clear="onAdventureCleared"
                     />
+                </div>
+                <SessionRoom :adventure-id="activeAdventureId" />
+            </div>
+
+            <div class="flex min-h-0 flex-1 flex-col gap-4 p-4">
+                <!-- Row 1: background (3/12), display (7/12), tracking cards (2/12) -->
+                <div class="grid min-h-0 flex-1 grid-cols-12 grid-rows-1 gap-3">
                     <SessionBackgroundSelector
-                        v-model="showPanelContent"
-                        class="col-span-5 min-w-0"
+                        class="min-w-0"
+                        :class="activeAdventure ? 'col-span-3' : 'col-span-12'"
                         :backgrounds="allBackgrounds"
                         :locations="allLocations"
                         :selected-background="selectedBackground"
@@ -201,53 +207,72 @@ onMounted(async () => {
                         @select="onBackgroundSelected"
                         @toggle-alt="onToggleAltBackground"
                     />
-                    <SessionDisplayPanel
-                        v-model="showPanelContent"
-                        class="col-span-2"
-                        :gallery-fit-mode="galleryFitMode"
-                        :saving-fit-mode="savingFitMode"
-                        :bg-fit-mode="bgFitMode"
-                        :saving-bg-fit-mode="savingBgFitMode"
-                        :display-mode="displayMode"
-                        :table-shape="tableShape"
-                        :table-seats="tableSeats"
-                        :table-side-seats="tableSideSeats"
-                        :saving-table-config="savingTableConfig"
-                        :show-characters="showCharacters"
-                        :saving-show-characters="savingShowCharacters"
-                        :show-items="showItems"
-                        :saving-show-items="savingShowItems"
-                        :show-tracking-cards="showTrackingCards"
-                        :saving-show-tracking-cards="savingShowTrackingCards"
-                        :tracking-cards-scale="trackingCardsScale"
-                        :saving-tracking-cards-scale="savingTrackingCardsScale"
-                        @toggle-fit-mode="toggleFitMode"
-                        @toggle-bg-fit-mode="toggleBgFitMode"
-                        @set-scene="onSetScene"
-                        @set-table="onSetTable"
-                        @toggle-show-characters="toggleShowCharacters"
-                        @toggle-show-items="toggleShowItems"
-                        @toggle-show-tracking-cards="toggleShowTrackingCards"
-                        @increase-tracking-cards-scale="changeTrackingCardsScale(1)"
-                        @decrease-tracking-cards-scale="changeTrackingCardsScale(-1)"
-                    />
+                    <template v-if="activeAdventure">
+                        <div class="col-span-7 min-w-0">
+                            <SessionDisplayPanel
+                                :gallery-fit-mode="galleryFitMode"
+                                :saving-fit-mode="savingFitMode"
+                                :bg-fit-mode="bgFitMode"
+                                :saving-bg-fit-mode="savingBgFitMode"
+                                :display-mode="displayMode"
+                                :table-shape="tableShape"
+                                :table-seats="tableSeats"
+                                :table-side-seats="tableSideSeats"
+                                :saving-table-config="savingTableConfig"
+                                :show-characters="showCharacters"
+                                :saving-show-characters="savingShowCharacters"
+                                :show-items="showItems"
+                                :saving-show-items="savingShowItems"
+                                :active-item-count="activeItemIds.length"
+                                :show-tracking-cards="showTrackingCards"
+                                :saving-show-tracking-cards="savingShowTrackingCards"
+                                :tracking-cards-scale="trackingCardsScale"
+                                :saving-tracking-cards-scale="savingTrackingCardsScale"
+                                :show-grid="showGrid"
+                                :saving-show-grid="savingShowGrid"
+                                :grid-columns="gridColumns"
+                                @toggle-fit-mode="toggleFitMode"
+                                @toggle-bg-fit-mode="toggleBgFitMode"
+                                @set-scene="onSetScene"
+                                @set-table="onSetTable"
+                                @toggle-show-characters="toggleShowCharacters"
+                                @toggle-show-items="toggleShowItems"
+                                @open-items="showItemsModal = true"
+                                @toggle-show-tracking-cards="toggleShowTrackingCards"
+                                @increase-tracking-cards-scale="changeTrackingCardsScale(1)"
+                                @decrease-tracking-cards-scale="changeTrackingCardsScale(-1)"
+                                @toggle-grid="toggleShowGrid"
+                                @cycle-grid-size="cycleGridSize"
+                            />
+                        </div>
+                        <div class="col-span-2 min-w-0">
+                            <SessionTrackingCardsPanel
+                                :adventure-id="activeAdventure.id"
+                                :hidden-ids="hiddenTrackingCardIds"
+                                :saving-hidden="savingHiddenTrackingCards"
+                                :all-characters="allCharacters"
+                                @update-hidden="onHiddenTrackingCardsUpdated"
+                            />
+                        </div>
+                    </template>
                 </div>
 
-                <!-- Row 3: players (1) + scene (3) + items (1) + saved (1) + tracking (1) -->
+                <!-- Row 2: players (3/12), characters in the scene (7/12), saved scenes (2/12) -->
                 <div
                     v-if="activeAdventure"
-                    class="grid min-h-0 flex-1 grid-cols-7 gap-3"
+                    class="grid min-h-0 flex-1 grid-cols-12 grid-rows-1 gap-3"
                 >
-                    <SessionPlayerList
-                        class="col-span-1"
-                        :characters="pcCharacters"
-                        :active-ids="activeCharacterIds"
-                        :loading="loadingCharacters"
-                        @toggle="onPcToggled"
-                        @add-all="onAddAllPcs"
-                    />
+                    <div class="col-span-3 min-w-0">
+                        <SessionPlayerList
+                            :characters="pcCharacters"
+                            :active-ids="activeCharacterIds"
+                            :loading="loadingCharacters"
+                            @toggle="onPcToggled"
+                            @add-all="onAddAllPcs"
+                        />
+                    </div>
                     <SessionScenePanel
-                        class="col-span-3 min-w-0"
+                        class="col-span-7 min-w-0"
                         :adventure-id="activeAdventure.id"
                         :system-id="activeSystem!.id"
                         :active-characters="activeCharacters"
@@ -258,36 +283,39 @@ onMounted(async () => {
                         @update="onSceneUpdated"
                         @update-hidden="onHiddenUpdated"
                     />
-                    <SessionItemsPanel
-                        class="col-span-1"
-                        :all-items="allItems"
-                        :active-ids="activeItemIds"
-                        :saving="savingItems"
-                        @update="onItemsUpdated"
-                    />
-                    <SavedScenesPanel
-                        class="col-span-1"
-                        :adventure-id="activeAdventure.id"
-                        :active-character-ids="activeCharacterIds"
-                        :selected-background-id="selectedBackground?.id ?? null"
-                        :use-alt-background="useAltBackground"
-                        :display-mode="displayMode"
-                        :table-shape="tableShape"
-                        :table-seats="tableSeats"
-                        :table-side-seats="tableSideSeats"
-                        :all-characters="allCharacters"
-                        :all-backgrounds="allBackgrounds"
-                        @apply-scene="onApplyScene"
-                    />
-                    <SessionTrackingCardsPanel
-                        class="col-span-1"
-                        :adventure-id="activeAdventure.id"
-                        :hidden-ids="hiddenTrackingCardIds"
-                        :saving-hidden="savingHiddenTrackingCards"
-                        :all-characters="allCharacters"
-                        @update-hidden="onHiddenTrackingCardsUpdated"
-                    />
+                    <div class="col-span-2 min-w-0">
+                        <SavedScenesPanel
+                            :adventure-id="activeAdventure.id"
+                            :active-character-ids="activeCharacterIds"
+                            :selected-background-id="selectedBackground?.id ?? null"
+                            :use-alt-background="useAltBackground"
+                            :display-mode="displayMode"
+                            :table-shape="tableShape"
+                            :table-seats="tableSeats"
+                            :table-side-seats="tableSideSeats"
+                            :all-characters="allCharacters"
+                            :all-backgrounds="allBackgrounds"
+                            @apply-scene="onApplyScene"
+                        />
+                    </div>
                 </div>
+
+                <UModal
+                    v-model:open="showItemsModal"
+                    title="Items"
+                    :ui="{ content: 'sm:max-w-md' }"
+                >
+                    <template #body>
+                        <div class="h-96">
+                            <SessionItemsPanel
+                                :all-items="allItems"
+                                :active-ids="activeItemIds"
+                                :saving="savingItems"
+                                @update="onItemsUpdated"
+                            />
+                        </div>
+                    </template>
+                </UModal>
             </div>
         </template>
     </div>

@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { Location } from '#shared/types/models';
 import type { BackgroundWithUrl } from '~/types/background';
-const show = defineModel<boolean>();
+const show = defineModel<boolean>({ default: true });
 
 defineProps<{
     backgrounds: BackgroundWithUrl[];
@@ -71,23 +71,21 @@ const bgSelectorOpen = ref<boolean>(false);
             </div>
             <div
                 v-else
-                class="flex items-center justify-between pr-3"
+                class="flex h-full flex-col gap-2 p-2"
             >
-                <div class="flex items-center gap-4 p-2">
-                    <img
-                        v-if="selectedBackground.url"
-                        :src="selectedBackground.url"
-                        :alt="selectedBackground.name"
-                        class="size-16 object-cover"
-                    >
-                    <span class="text-sm">
-                        {{ selectedBackground.name }}
-                    </span>
+                <img
+                    v-if="selectedBackground.url"
+                    :src="selectedBackground.url"
+                    :alt="selectedBackground.name"
+                    class="min-h-0 w-full flex-1 rounded-lg object-cover"
+                >
+                <div class="flex shrink-0 items-center justify-between px-1">
+                    <span class="truncate text-sm">{{ selectedBackground.name }}</span>
+                    <UIcon
+                        name="i-heroicons-chevron-right"
+                        class="size-5 shrink-0 text-gray-700"
+                    />
                 </div>
-                <UIcon
-                    name="i-heroicons-chevron-right"
-                    class="size-5 text-gray-700"
-                />
             </div>
         </button>
         <BackgroundPickerModal

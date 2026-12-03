@@ -26,6 +26,8 @@ const state = ref<DisplayState>({
     trackingCards: [],
     showTrackingCards: false,
     trackingCardsScale: 3,
+    showGrid: false,
+    gridColumns: 20,
 });
 
 const container = ref<HTMLElement | null>(null);
@@ -146,6 +148,19 @@ const itemCardWidth = computed(() => {
 // max image height = viewport - overlay padding (96px) - name block (~72px)
 const itemImageMaxHeight = computed(() => `calc(100vh - ${96 + 72}px)`);
 
+// ── Tactical grid ───────────────────────────────────────────────────────────
+// Two layered line sets (dark halo + light line) so the grid reads on any background.
+const gridStyle = computed<CSSProperties>(() => {
+    const cell = Math.max(1, containerWidth.value / (state.value.gridColumns || 20));
+    const line = (color: string, w: number) =>
+        `linear-gradient(to right, ${color} ${w}px, transparent ${w}px), linear-gradient(to bottom, ${color} ${w}px, transparent ${w}px)`;
+    return {
+        backgroundImage: `${line('rgba(255,255,255,0.55)', 1)}, ${line('rgba(0,0,0,0.45)', 3)}`,
+        backgroundSize: `${cell}px ${cell}px`,
+        backgroundPosition: '0 0, -1px -1px',
+    };
+});
+
 // ── Image style ──────────────────────────────────────────────────────────────
 const imageStyle = computed<CSSProperties>(() => {
     if (!containerHeight.value) return {};
@@ -205,6 +220,15 @@ const imageStyle = computed<CSSProperties>(() => {
                     @click="openLightbox(character)"
                 >
             </div>
+        </Transition>
+
+        <!-- Tactical grid: square cells sized from the column count, above characters, below overlays -->
+        <Transition name="fade">
+            <div
+                v-if="state.showGrid"
+                class="pointer-events-none absolute inset-0 z-20"
+                :style="gridStyle"
+            />
         </Transition>
 
         <!-- Lightbox (scene only) -->

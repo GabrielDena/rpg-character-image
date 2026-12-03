@@ -3,6 +3,12 @@ import type { DisplayStateResponse } from '~/types/display';
 type FitMode = 'cover' | 'contain';
 type TableShape = 'round' | 'square' | 'rectangle';
 
+export const GRID_SIZES = [
+    { label: 'Large', columns: 12 },
+    { label: 'Medium', columns: 20 },
+    { label: 'Small', columns: 32 },
+] as const;
+
 /** Display configuration: fit modes, visibility toggles, table layout, alt background, tracking cards. */
 export function useSessionDisplay() {
     const store = useAppStore();
@@ -34,6 +40,11 @@ export function useSessionDisplay() {
     const tableSideSeats = ref(0);
     const savingTableConfig = ref(false);
 
+    // Tactical grid overlay
+    const showGrid = ref(false);
+    const savingShowGrid = ref(false);
+    const gridColumns = ref(20);
+
     const useAltBackground = ref(false);
 
     const toggleShowItems = () => patchDisplayField('showItems', showItems, savingShowItems, !showItems.value);
@@ -45,6 +56,15 @@ export function useSessionDisplay() {
         patchDisplayField('galleryFitMode', galleryFitMode, savingFitMode, galleryFitMode.value === 'cover' ? 'contain' : 'cover');
     const toggleBgFitMode = () =>
         patchDisplayField('bgFitMode', bgFitMode, savingBgFitMode, bgFitMode.value === 'cover' ? 'contain' : 'cover');
+
+    const toggleShowGrid = () => patchDisplayField('showGrid', showGrid, savingShowGrid, !showGrid.value);
+
+    /** Cycles Large → Medium → Small → Large. More columns = smaller cells. */
+    function cycleGridSize() {
+        const current = GRID_SIZES.findIndex((s) => s.columns === gridColumns.value);
+        const next = GRID_SIZES[(current + 1) % GRID_SIZES.length]!;
+        return patchDisplayField('gridColumns', gridColumns, savingShowGrid, next.columns);
+    }
 
     function changeTrackingCardsScale(delta: 1 | -1) {
         const next = Math.min(5, Math.max(3, trackingCardsScale.value + delta));
@@ -126,6 +146,8 @@ export function useSessionDisplay() {
         showItems.value = state.showItems ?? false;
         showTrackingCards.value = state.showTrackingCards ?? false;
         trackingCardsScale.value = state.trackingCardsScale ?? 3;
+        showGrid.value = state.showGrid ?? false;
+        gridColumns.value = state.gridColumns ?? 20;
         useAltBackground.value = state.useAltBackground ?? false;
         hiddenTrackingCardIds.value = state.hiddenTrackingCardIds ?? [];
     }
@@ -138,7 +160,8 @@ export function useSessionDisplay() {
             savingShowCharacters.value ||
             savingShowItems.value ||
             savingShowTrackingCards.value ||
-            savingTrackingCardsScale.value
+            savingTrackingCardsScale.value ||
+            savingShowGrid.value
     );
 
     return {
@@ -161,6 +184,9 @@ export function useSessionDisplay() {
         tableSeats,
         tableSideSeats,
         savingTableConfig,
+        showGrid,
+        savingShowGrid,
+        gridColumns,
         useAltBackground,
         isSaving,
         toggleShowItems,
@@ -168,6 +194,8 @@ export function useSessionDisplay() {
         toggleShowCharacters,
         toggleFitMode,
         toggleBgFitMode,
+        toggleShowGrid,
+        cycleGridSize,
         changeTrackingCardsScale,
         onHiddenTrackingCardsUpdated,
         onSetScene,

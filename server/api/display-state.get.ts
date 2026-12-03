@@ -29,6 +29,8 @@ function settingsFields(state: DisplayState | undefined, activeIds: string[]) {
         showItems: state?.showItems ?? false,
         showTrackingCards: state?.showTrackingCards ?? false,
         trackingCardsScale: state?.trackingCardsScale ?? 3,
+        showGrid: state?.showGrid ?? false,
+        gridColumns: state?.gridColumns ?? 20,
         useAltBackground: state?.useAltBackground ?? false,
         hiddenCharacterIds: state?.hiddenCharacterIds ?? [],
         hiddenTrackingCardIds: state?.hiddenTrackingCardIds ?? [],

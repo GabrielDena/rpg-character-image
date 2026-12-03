@@ -42,6 +42,8 @@ export interface DisplayState {
     showItems: boolean;
     showTrackingCards: boolean;
     trackingCardsScale: number;
+    showGrid: boolean;
+    gridColumns: number;
     useAltBackground: boolean;
     hiddenCharacterIds: string[];
     hiddenTrackingCardIds: string[];
