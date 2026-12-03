@@ -22,5 +22,7 @@ export default defineEventHandler(async (event) => {
     const category = rows[0];
     if (!category) throw createError({ statusCode: 404, message: 'Category not found' });
 
+    broadcastContentUpdated(category.adventureId, 'item-categories');
+
     return { category };
 });

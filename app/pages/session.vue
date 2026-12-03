@@ -192,6 +192,18 @@ watch(isSaving, (saving) => {
     }
 });
 
+// Another tab (the adventure pages) changed a list this screen holds.
+watch(
+    () => store.contentUpdate,
+    (update) => {
+        const adventureId = activeAdventureId.value;
+        if (!update || !adventureId || (update.adventureId && update.adventureId !== adventureId)) return;
+        if (update.content === 'backgrounds') void fetchBackgrounds(adventureId, { quiet: true });
+        else if (update.content === 'locations') void fetchLocations(adventureId);
+        else if (update.content === 'items') void fetchItems(adventureId);
+    }
+);
+
 // ── Init ───────────────────────────────────────────────────────────────────────
 onMounted(async () => {
     loadingState.value = true;

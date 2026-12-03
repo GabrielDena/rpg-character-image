@@ -59,5 +59,7 @@ export default defineEventHandler(async (event) => {
     const payload: AdventurePayload = { type: 'adventure-updated', data: { activeAdventureId: updated.adventureId } };
     broadcast(payload);
 
+    broadcastContentUpdated(updated.adventureId, 'backgrounds');
+
     return { background: toBackgroundWithUrls(updated) };
 });

@@ -28,6 +28,9 @@ export const useSyncSocket = () => {
             case 'tracking-card-updated':
                 store.notify('tracking-cards');
                 break;
+            case 'adventure-content-updated':
+                store.notifyContent(message.data.adventureId, message.data.content);
+                break;
             default: {
                 const unknownMessage: never = message;
                 console.warn('Unknown message type:', unknownMessage);
@@ -47,6 +50,7 @@ export const useSyncSocket = () => {
                 store.notify('display');
                 store.notify('scenes');
                 store.notify('tracking-cards');
+                for (const content of ['backgrounds', 'locations', 'items'] as const) store.notifyContent(null, content);
             }
             hasConnected = true;
         },

@@ -22,8 +22,9 @@ export function useSessionBackgrounds() {
         }
     }
 
-    async function fetchBackgrounds(adventureId: string) {
-        loadingBackgrounds.value = true;
+    /** `quiet` skips the loading state, for background refreshes pushed over the socket. */
+    async function fetchBackgrounds(adventureId: string, { quiet = false } = {}) {
+        if (!quiet) loadingBackgrounds.value = true;
         try {
             const { backgrounds } = await $fetch<{ backgrounds: BackgroundWithUrl[] }>('/api/backgrounds', {
                 query: { adventureId },

@@ -33,5 +33,7 @@ export default defineEventHandler(async (event) => {
     const background = rows[0];
     if (!background) throw createError({ statusCode: 500, message: 'Failed to create record' });
 
+    broadcastContentUpdated(background.adventureId, 'backgrounds');
+
     return { background: toBackgroundWithUrls(background) };
 });

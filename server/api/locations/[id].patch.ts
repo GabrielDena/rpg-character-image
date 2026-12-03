@@ -18,5 +18,7 @@ export default defineEventHandler(async (event) => {
     const location = rows[0];
     if (!location) throw createError({ statusCode: 404, message: 'Location not found' });
 
+    broadcastContentUpdated(location.adventureId, 'locations');
+
     return { location };
 });

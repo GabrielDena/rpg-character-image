@@ -15,5 +15,7 @@ export default defineEventHandler(async (event) => {
     const category = rows[0];
     if (!category) throw createError({ statusCode: 500, message: 'Failed to create category' });
 
+    broadcastContentUpdated(category.adventureId, 'item-categories');
+
     return { category };
 });

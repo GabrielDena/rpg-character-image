@@ -57,5 +57,7 @@ export default defineEventHandler(async (event) => {
     const payload: AdventurePayload = { type: 'adventure-updated', data: { activeAdventureId: item.adventureId } };
     broadcast(payload);
 
+    broadcastContentUpdated(item.adventureId, 'items');
+
     return { item: toItemWithUrl(item) };
 });

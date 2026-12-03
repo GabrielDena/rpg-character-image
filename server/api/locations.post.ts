@@ -15,5 +15,7 @@ export default defineEventHandler(async (event) => {
     const location = rows[0];
     if (!location) throw createError({ statusCode: 500, message: 'Failed to create location' });
 
+    broadcastContentUpdated(location.adventureId, 'locations');
+
     return { location };
 });

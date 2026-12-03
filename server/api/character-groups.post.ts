@@ -15,5 +15,7 @@ export default defineEventHandler(async (event) => {
     const group = rows[0];
     if (!group) throw createError({ statusCode: 500, message: 'Failed to create group' });
 
+    broadcastContentUpdated(group.adventureId, 'character-groups');
+
     return { group: { ...group, memberIds: [] } };
 });

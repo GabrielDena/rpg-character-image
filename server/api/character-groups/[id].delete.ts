@@ -11,5 +11,7 @@ export default defineEventHandler(async (event) => {
     const row = rows[0];
     if (!row) throw createError({ statusCode: 404, message: 'Group not found' });
 
+    broadcastContentUpdated(row.adventureId, 'character-groups');
+
     return { ok: true };
 });

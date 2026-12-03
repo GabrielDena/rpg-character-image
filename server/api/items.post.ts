@@ -28,5 +28,7 @@ export default defineEventHandler(async (event) => {
     const item = rows[0];
     if (!item) throw createError({ statusCode: 500, message: 'Failed to create item' });
 
+    broadcastContentUpdated(item.adventureId, 'items');
+
     return { item: toItemWithUrl(item) };
 });

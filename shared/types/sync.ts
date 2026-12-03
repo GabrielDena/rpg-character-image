@@ -5,7 +5,11 @@ export type PayloadTypes =
     | 'scene-updated'
     | 'alt-background-toggled'
     | 'display-transition'
-    | 'tracking-card-updated';
+    | 'tracking-card-updated'
+    | 'adventure-content-updated';
+
+/** Adventure lists other screens may hold (the session keeps backgrounds, locations and items). */
+export type AdventureContent = 'backgrounds' | 'locations' | 'items' | 'item-categories' | 'character-groups';
 
 interface BasePayload {
     type: PayloadTypes;
@@ -61,6 +65,14 @@ export interface TrackingCardUpdatedPayload extends BasePayload {
     };
 }
 
+export interface AdventureContentUpdatedPayload extends BasePayload {
+    type: 'adventure-content-updated';
+    data: {
+        adventureId: string;
+        content: AdventureContent;
+    };
+}
+
 export type WSPayload =
     | BackgroundPayload
     | AdventurePayload
@@ -68,5 +80,6 @@ export type WSPayload =
     | SceneUpdatedPayload
     | AltBackgroundToggledPayload
     | DisplayTransitionPayload
-    | TrackingCardUpdatedPayload;
+    | TrackingCardUpdatedPayload
+    | AdventureContentUpdatedPayload;
 

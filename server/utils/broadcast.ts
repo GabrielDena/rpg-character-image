@@ -1,4 +1,5 @@
 import type { Peer } from 'crossws';
+import type { AdventureContent, AdventureContentUpdatedPayload } from '#shared/types/sync';
 
 const activePeers = new Set<Peer>();
 
@@ -14,5 +15,13 @@ export function broadcast(payload: WSPayload) {
     const message = JSON.stringify(payload);
     for (const peer of activePeers) {
         peer.send(message);
+    }
+}
+
+/** Tells other screens an adventure's list changed (created, edited or deleted rows) so they refetch it. */
+export function broadcastContentUpdated(adventureId: string, ...contents: AdventureContent[]) {
+    for (const content of contents) {
+        const payload: AdventureContentUpdatedPayload = { type: 'adventure-content-updated', data: { adventureId, content } };
+        broadcast(payload);
     }
 }

@@ -1,3 +1,4 @@
+import type { CharacterUpdatedPayload } from '#shared/types/sync';
 import { z } from 'zod';
 import { characterGroupMembers, characters, useDb } from '../db';
 
@@ -27,6 +28,9 @@ export default defineEventHandler(async (event) => {
             groupIds.map((groupId) => ({ groupId, characterId: character.id }))
         );
     }
+
+    const payload: CharacterUpdatedPayload = { type: 'character-updated', data: { characterId: character.id } };
+    broadcast(payload);
 
     return { character };
 });
