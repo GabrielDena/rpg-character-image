@@ -15,6 +15,8 @@ export default defineEventHandler(async (event) => {
     const body = await readBody(event);
     const { adventureId, name, type, playbook, description, groupIds } = parseOrThrow(bodySchema, body);
 
+    if (groupIds?.length) await assertGroupsInAdventure(groupIds, adventureId);
+
     const db = useDb();
     const rows = await db
         .insert(characters)
@@ -25,7 +27,7 @@ export default defineEventHandler(async (event) => {
 
     if (groupIds?.length) {
         await db.insert(characterGroupMembers).values(
-            groupIds.map((groupId) => ({ groupId, characterId: character.id }))
+            [...new Set(groupIds)].map((groupId) => ({ groupId, characterId: character.id }))
         );
     }
 

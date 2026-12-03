@@ -26,6 +26,12 @@ export default defineEventHandler(async (event) => {
 
     const db = useDb();
     const alive = and(eq(characters.id, id), isNull(characters.deletedAt));
+    // Check the groups before writing anything, so a bad id doesn't leave a half-applied edit.
+    if (groupIds?.length) {
+        const current = (await db.select({ adventureId: characters.adventureId }).from(characters).where(alive))[0];
+        if (!current) throw createError({ statusCode: 404, message: 'Character not found' });
+        await assertGroupsInAdventure(groupIds, current.adventureId);
+    }
     // A body with only groupIds has no columns to set, which drizzle rejects, so just read the row then.
     const rows = Object.keys(fields).length
         ? await db.update(characters).set(fields).where(alive).returning()
@@ -37,7 +43,7 @@ export default defineEventHandler(async (event) => {
         await db.delete(characterGroupMembers).where(eq(characterGroupMembers.characterId, id));
         if (groupIds.length) {
             await db.insert(characterGroupMembers).values(
-                groupIds.map((groupId) => ({ groupId, characterId: id }))
+                [...new Set(groupIds)].map((groupId) => ({ groupId, characterId: id }))
             );
         }
     }

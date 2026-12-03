@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { adventures, useDb } from '../../db';
 
 const bodySchema = z.object({
@@ -19,7 +19,7 @@ export default defineEventHandler(async (event) => {
     const rows = await db
         .update(adventures)
         .set({ name, description: description ?? null, playbookLabel: playbookLabel ?? null })
-        .where(eq(adventures.id, id))
+        .where(and(eq(adventures.id, id), isNull(adventures.deletedAt)))
         .returning();
 
     const adventure = rows[0];

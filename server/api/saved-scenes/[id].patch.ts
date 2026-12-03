@@ -4,13 +4,13 @@ import { savedScenes, useDb } from '../../db';
 
 const bodySchema = z.object({
     name: z.string().min(1).max(255),
-    characterIds: z.array(z.string()).optional(),
-    backgroundId: z.string().nullable().optional(),
+    characterIds: z.array(z.string().uuid()).optional(),
+    backgroundId: z.string().uuid().nullable().optional(),
     useAltBackground: z.boolean().optional(),
     displayMode: z.enum(['scene', 'table']).optional(),
     tableShape: z.enum(['round', 'square', 'rectangle']).optional(),
-    tableSeats: z.number().int().positive().optional(),
-    tableSideSeats: z.number().int().min(0).optional(),
+    tableSeats: z.number().int().min(1).max(30).optional(),
+    tableSideSeats: z.number().int().min(0).max(15).optional(),
 });
 
 export default defineEventHandler(async (event) => {
