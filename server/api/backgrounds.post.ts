@@ -17,21 +17,24 @@ export default defineEventHandler(async (event) => {
     const ts = Date.now();
     const folder = `${systemId}/${adventureId}/backgrounds`;
     const storagePath = `${folder}/${ts}-${storageFileName(fileField.filename, 'background')}`;
-    await uploadToStorage(storagePath, fileField.data, fileField.type);
+    const altStoragePath = altFileField?.data
+        ? `${folder}/${ts}-alt-${storageFileName(altFileField.filename, 'background')}`
+        : null;
 
-    let altStoragePath: string | null = null;
-    if (altFileField?.data) {
-        altStoragePath = `${folder}/${ts}-alt-${storageFileName(altFileField.filename, 'background')}`;
-        await uploadToStorage(altStoragePath, altFileField.data, altFileField.type);
+    const files = storageTransaction();
+    let background: typeof backgrounds.$inferSelect | undefined;
+    try {
+        await files.upload(storagePath, fileField.data, fileField.type);
+        if (altStoragePath) await files.upload(altStoragePath, altFileField!.data, altFileField!.type);
+        [background] = await useDb()
+            .insert(backgrounds)
+            .values({ adventureId, locationId, name, storagePath, altStoragePath })
+            .returning();
+        if (!background) throw createError({ statusCode: 500, message: 'Failed to create record' });
+    } catch (e) {
+        await files.rollback();
+        throw e;
     }
-
-    const db = useDb();
-    const rows = await db
-        .insert(backgrounds)
-        .values({ adventureId, locationId, name, storagePath, altStoragePath })
-        .returning();
-    const background = rows[0];
-    if (!background) throw createError({ statusCode: 500, message: 'Failed to create record' });
 
     broadcastContentUpdated(background.adventureId, 'backgrounds');
 

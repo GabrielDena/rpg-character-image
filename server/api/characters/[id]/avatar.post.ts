@@ -25,15 +25,18 @@ export default defineEventHandler(async (event) => {
     const previous = (await db.select({ avatarPath: characters.avatarPath }).from(characters).where(alive))[0];
     if (!previous) throw createError({ statusCode: 404, message: 'Character not found' });
 
-    await uploadToStorage(storagePath, fileField.data, 'image/jpeg');
-
-    const rows = await db.update(characters).set({ avatarPath: storagePath }).where(alive).returning();
-    const character = rows[0];
-    if (!character) {
-        await removeFromStorage([storagePath]);
-        throw createError({ statusCode: 404, message: 'Character not found' });
+    const files = storageTransaction();
+    let character: typeof characters.$inferSelect | undefined;
+    try {
+        await files.upload(storagePath, fileField.data, 'image/jpeg');
+        files.replace(previous.avatarPath);
+        [character] = await db.update(characters).set({ avatarPath: storagePath }).where(alive).returning();
+        if (!character) throw createError({ statusCode: 404, message: 'Character not found' });
+    } catch (e) {
+        await files.rollback();
+        throw e;
     }
-    if (previous.avatarPath && previous.avatarPath !== storagePath) await removeFromStorage([previous.avatarPath]);
+    await files.commit();
 
     const payload: CharacterUpdatedPayload = {
         type: 'character-updated',

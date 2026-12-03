@@ -14,19 +14,20 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 400, message: 'Missing required fields' });
     }
 
-    let storagePath: string | null = null;
-    if (fileField?.data) {
-        storagePath = `${systemId}/${adventureId}/items/${Date.now()}-${storageFileName(fileField.filename, 'item')}`;
-        await uploadToStorage(storagePath, fileField.data, fileField.type);
-    }
+    const storagePath = fileField?.data
+        ? `${systemId}/${adventureId}/items/${Date.now()}-${storageFileName(fileField.filename, 'item')}`
+        : null;
 
-    const db = useDb();
-    const rows = await db
-        .insert(items)
-        .values({ adventureId, categoryId, name, description, storagePath })
-        .returning();
-    const item = rows[0];
-    if (!item) throw createError({ statusCode: 500, message: 'Failed to create item' });
+    const files = storageTransaction();
+    let item: typeof items.$inferSelect | undefined;
+    try {
+        if (storagePath) await files.upload(storagePath, fileField!.data, fileField!.type);
+        [item] = await useDb().insert(items).values({ adventureId, categoryId, name, description, storagePath }).returning();
+        if (!item) throw createError({ statusCode: 500, message: 'Failed to create item' });
+    } catch (e) {
+        await files.rollback();
+        throw e;
+    }
 
     broadcastContentUpdated(item.adventureId, 'items');
 

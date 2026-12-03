@@ -27,32 +27,39 @@ export default defineEventHandler(async (event) => {
     const current = existing[0];
     if (!current) throw createError({ statusCode: 404, message: 'Item not found' });
 
-    let storagePath = current.storagePath;
-
-    if (clearImage && storagePath) {
-        await removeFromStorage([storagePath]);
-        storagePath = null;
-    } else if (fileField?.data) {
-        if (!systemId || !adventureId) throw createError({ statusCode: 400, message: 'Missing required fields' });
-        // Upload first so a failed upload doesn't leave the item pointing at a deleted file.
-        const newPath = `${systemId}/${adventureId}/items/${Date.now()}-${storageFileName(fileField.filename, 'item')}`;
-        await uploadToStorage(newPath, fileField.data, fileField.type);
-        await removeFromStorage([storagePath]);
-        storagePath = newPath;
+    if (fileField?.data && (!systemId || !adventureId)) {
+        throw createError({ statusCode: 400, message: 'Missing required fields' });
     }
 
-    const rows = await db
-        .update(items)
-        .set({
-            name,
-            description: description !== undefined ? description : current.description,
-            categoryId: categoryId !== undefined ? categoryId : current.categoryId,
-            storagePath,
-        })
-        .where(eq(items.id, id))
-        .returning();
-    const item = rows[0];
-    if (!item) throw createError({ statusCode: 500, message: 'Failed to update item' });
+    const files = storageTransaction();
+    let storagePath = current.storagePath;
+    let item: typeof items.$inferSelect | undefined;
+    try {
+        if (fileField?.data) {
+            storagePath = `${systemId}/${adventureId}/items/${Date.now()}-${storageFileName(fileField.filename, 'item')}`;
+            await files.upload(storagePath, fileField.data, fileField.type);
+            files.replace(current.storagePath);
+        } else if (clearImage) {
+            files.replace(storagePath);
+            storagePath = null;
+        }
+        [item] = await db
+            .update(items)
+            .set({
+                name,
+                description: description !== undefined ? description : current.description,
+                categoryId: categoryId !== undefined ? categoryId : current.categoryId,
+                storagePath,
+            })
+            .where(eq(items.id, id))
+            .returning();
+        if (!item) throw createError({ statusCode: 404, message: 'Item not found' });
+    } catch (e) {
+        await files.rollback();
+        throw e;
+    }
+    // Old file goes only once the row points at the new one.
+    await files.commit();
 
     const payload: AdventurePayload = { type: 'adventure-updated', data: { activeAdventureId: item.adventureId } };
     broadcast(payload);

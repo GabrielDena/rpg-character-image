@@ -37,3 +37,25 @@ export function storageFileName(filename: string | undefined, fallback: string):
         .replace(/^[-.]+|-+$/g, '');
     return cleaned || fallback;
 }
+
+/**
+ * The files one request uploads. If the request fails afterwards (a DB write, a second upload), `rollback`
+ * deletes what was uploaded so nothing is orphaned; once the DB points at the new files, `commit` deletes
+ * the files they replaced.
+ */
+export function storageTransaction() {
+    const uploaded: string[] = [];
+    const replaced: (string | null | undefined)[] = [];
+    return {
+        async upload(storagePath: string, data: Buffer, contentType: string | undefined) {
+            await uploadToStorage(storagePath, data, contentType);
+            uploaded.push(storagePath);
+        },
+        /** Marks a file for deletion once the request succeeds. */
+        replace(storagePath: string | null | undefined) {
+            replaced.push(storagePath);
+        },
+        rollback: () => removeFromStorage(uploaded),
+        commit: () => removeFromStorage(replaced),
+    };
+}

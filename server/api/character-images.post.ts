@@ -19,23 +19,24 @@ export default defineEventHandler(async (event) => {
     const isProfile = isProfileStr === 'true';
     const filename = `${Date.now()}-${storageFileName(fileField.filename, 'image')}`;
     const storagePath = `${systemId}/${adventureId}/characters/${characterId}/${filename}`;
-    await uploadToStorage(storagePath, fileField.data, fileField.type);
-
     const db = useDb();
-
-    if (isProfile) {
-        await db
-            .update(characterImages)
-            .set({ isProfile: false })
-            .where(eq(characterImages.characterId, characterId));
+    const files = storageTransaction();
+    let image: typeof characterImages.$inferSelect | undefined;
+    try {
+        await files.upload(storagePath, fileField.data, fileField.type);
+        // One transaction, so a failed insert doesn't leave the character without a profile image.
+        image = await db.transaction(async (tx) => {
+            if (isProfile) {
+                await tx.update(characterImages).set({ isProfile: false }).where(eq(characterImages.characterId, characterId));
+            }
+            const [row] = await tx.insert(characterImages).values({ characterId, storagePath, isProfile }).returning();
+            return row;
+        });
+        if (!image) throw createError({ statusCode: 500, message: 'Failed to create record' });
+    } catch (e) {
+        await files.rollback();
+        throw e;
     }
-
-    const rows = await db
-        .insert(characterImages)
-        .values({ characterId, storagePath, isProfile })
-        .returning();
-    const image = rows[0];
-    if (!image) throw createError({ statusCode: 500, message: 'Failed to create record' });
 
     const payload: CharacterUpdatedPayload = { type: 'character-updated', data: { characterId } };
     broadcast(payload);
