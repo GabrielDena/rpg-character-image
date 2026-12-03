@@ -164,28 +164,31 @@ const gridStyle = computed<CSSProperties>(() => {
 
 const gridCellSize = computed(() => Math.max(1, containerWidth.value / (state.value.gridColumns || 20)));
 
-/** Places (or moves) a character's token; one token per character, one per cell. */
+const sameToken = (a: Pick<GridToken, 'kind' | 'refId'>, b: Pick<GridToken, 'kind' | 'refId'>) =>
+    a.kind === b.kind && a.refId === b.refId;
+
+/** Places (or moves) a token; one token per character/item, one per cell. */
 async function placeToken(token: GridToken) {
     const tokens = state.value.gridTokens.filter(
-        (t) => t.characterId !== token.characterId && !(t.col === token.col && t.row === token.row)
+        (t) => !sameToken(t, token) && !(t.col === token.col && t.row === token.row)
     );
     await persistTokens([...tokens, token]);
 }
 
 /** Moves a token; dropping onto an occupied cell swaps the two tokens. */
-function moveToken(characterId: string, col: number, row: number) {
-    const moving = state.value.gridTokens.find((t) => t.characterId === characterId);
+function moveToken(ref: Pick<GridToken, 'kind' | 'refId'>, col: number, row: number) {
+    const moving = state.value.gridTokens.find((t) => sameToken(t, ref));
     if (!moving) return;
     const tokens = state.value.gridTokens.map((t) => {
-        if (t.characterId === characterId) return { ...t, col, row };
+        if (sameToken(t, ref)) return { ...t, col, row };
         if (t.col === col && t.row === row) return { ...t, col: moving.col, row: moving.row };
         return t;
     });
     return persistTokens(tokens);
 }
 
-function removeToken(characterId: string) {
-    return persistTokens(state.value.gridTokens.filter((t) => t.characterId !== characterId));
+function removeToken(ref: Pick<GridToken, 'kind' | 'refId'>) {
+    return persistTokens(state.value.gridTokens.filter((t) => !sameToken(t, ref)));
 }
 
 /** Optimistic update; re-syncs from the server if the save fails. */
@@ -275,6 +278,7 @@ const imageStyle = computed<CSSProperties>(() => {
                     :container-height="containerHeight"
                     :tokens="state.gridTokens ?? []"
                     :characters="state.activeCharacters"
+                    :items="state.activeItems"
                     :interactive="displayMode === 'scene'"
                     @place="placeToken"
                     @remove="removeToken"

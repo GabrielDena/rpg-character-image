@@ -9,9 +9,12 @@ export interface DisplayTrackingCard extends TrackingCard {
     characterAvatarUrl?: string | null;
 }
 
-/** A character avatar placed on a grid cell (0-based column/row from the top-left). */
+export type GridTokenKind = 'character' | 'item';
+
+/** A circular token placed on a grid cell (0-based column/row from the top-left). */
 export interface GridToken {
-    characterId: string;
+    kind: GridTokenKind;
+    refId: string;
     col: number;
     row: number;
 }

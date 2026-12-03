@@ -1,5 +1,16 @@
 <script setup lang="ts">
-import type { DisplayCharacter, GridToken } from '~/types/display';
+import type { DisplayCharacter, DisplayItem, GridToken, GridTokenKind } from '~/types/display';
+
+type TokenRef = Pick<GridToken, 'kind' | 'refId'>;
+
+/** Anything that can be shown as a circular token. */
+interface TokenEntity {
+    key: string;
+    kind: GridTokenKind;
+    refId: string;
+    name: string;
+    imageUrl: string | null;
+}
 
 const props = defineProps<{
     /** Cell edge in px (container width / columns). */
@@ -8,29 +19,61 @@ const props = defineProps<{
     containerHeight: number;
     tokens: GridToken[];
     characters: DisplayCharacter[];
+    items: DisplayItem[];
     /** Whether empty cells / tokens can be clicked (scene mode only). */
     interactive: boolean;
 }>();
 
 const emit = defineEmits<{
     place: [token: GridToken];
-    remove: [characterId: string];
-    move: [characterId: string, col: number, row: number];
+    remove: [ref: TokenRef];
+    move: [ref: TokenRef, col: number, row: number];
 }>();
 
 const WHEEL_AVATAR = 52;
+const keyOf = (ref: TokenRef) => `${ref.kind}:${ref.refId}`;
 
-const characterById = computed(() => new Map(props.characters.map((c) => [c.id, c])));
+// ── Categories (first wheel level). A future "tiles" category is one more entry here. ──
+const categories = computed(() => {
+    const toEntities = (kind: GridTokenKind, list: { id: string; name: string; imageUrl: string | null }[]) =>
+        list.map<TokenEntity>((e) => ({ key: `${kind}:${e.id}`, kind, refId: e.id, name: e.name, imageUrl: e.imageUrl }));
+    return [
+        {
+            kind: 'character' as const,
+            label: 'Characters',
+            icon: 'i-heroicons-user-group',
+            entities: toEntities(
+                'character',
+                props.characters.map((c) => ({ id: c.id, name: c.name, imageUrl: c.avatarUrl }))
+            ),
+        },
+        {
+            kind: 'item' as const,
+            label: 'Items',
+            icon: 'i-heroicons-archive-box',
+            entities: toEntities(
+                'item',
+                props.items.map((i) => ({ id: i.id, name: i.name, imageUrl: i.url }))
+            ),
+        },
+    ].filter((c) => c.entities.length > 0);
+});
+
+const entityByKey = computed(
+    () => new Map(categories.value.flatMap((c) => c.entities).map((e) => [e.key, e] as const))
+);
 
 const placed = computed(() =>
     props.tokens
-        .map((t) => ({ token: t, character: characterById.value.get(t.characterId) }))
-        .filter((t): t is { token: GridToken; character: DisplayCharacter } => !!t.character)
+        .map((token) => ({ token, entity: entityByKey.value.get(keyOf(token)) }))
+        .filter((t): t is { token: GridToken; entity: TokenEntity } => !!t.entity)
         .filter(({ token }) => (token.col + 1) * props.cellSize <= props.containerWidth + 1)
 );
 
 // ── Wheel ────────────────────────────────────────────────────────────────────
 const target = ref<{ col: number; row: number } | null>(null);
+/** null = choosing a category; otherwise choosing among that category's entities. */
+const activeKind = ref<GridTokenKind | null>(null);
 
 const tokenAtTarget = computed(() =>
     target.value
@@ -38,12 +81,20 @@ const tokenAtTarget = computed(() =>
         : undefined
 );
 
-const wheelRadius = computed(() => Math.max(76, (props.characters.length * (WHEEL_AVATAR + 8)) / (2 * Math.PI)));
+const wheelOptions = computed(() => {
+    if (activeKind.value) {
+        const category = categories.value.find((c) => c.kind === activeKind.value);
+        return (category?.entities ?? []).map((entity) => ({ type: 'entity' as const, key: entity.key, entity }));
+    }
+    return categories.value.map((category) => ({ type: 'category' as const, key: category.kind, category }));
+});
+
+const wheelRadius = computed(() => Math.max(76, (wheelOptions.value.length * (WHEEL_AVATAR + 8)) / (2 * Math.PI)));
 
 /** Wheel centre: the cell centre, nudged inwards so the whole wheel stays on screen. */
 const wheelCenter = computed(() => {
     if (!target.value) return { x: 0, y: 0 };
-    const margin = wheelRadius.value + WHEEL_AVATAR / 2 + 8;
+    const margin = wheelRadius.value + WHEEL_AVATAR / 2 + 16;
     const clamp = (v: number, max: number) => Math.min(Math.max(v, margin), Math.max(margin, max - margin));
     return {
         x: clamp((target.value.col + 0.5) * props.cellSize, props.containerWidth),
@@ -52,40 +103,44 @@ const wheelCenter = computed(() => {
 });
 
 const wheelItems = computed(() =>
-    props.characters.map((character, i) => {
-        const angle = (2 * Math.PI * i) / props.characters.length - Math.PI / 2;
-        return {
-            character,
-            x: Math.cos(angle) * wheelRadius.value,
-            y: Math.sin(angle) * wheelRadius.value,
-        };
+    wheelOptions.value.map((option, i) => {
+        const angle = (2 * Math.PI * i) / wheelOptions.value.length - Math.PI / 2;
+        return { option, x: Math.cos(angle) * wheelRadius.value, y: Math.sin(angle) * wheelRadius.value };
     })
 );
+
+function closeWheel() {
+    target.value = null;
+    activeKind.value = null;
+}
+
+function openWheel(cell: { col: number; row: number }) {
+    target.value = cell;
+    activeKind.value = null;
+}
 
 function onGridClick(e: MouseEvent) {
     if (!props.interactive || suppressClick) return;
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const col = Math.floor((e.clientX - rect.left) / props.cellSize);
-    const row = Math.floor((e.clientY - rect.top) / props.cellSize);
-    if (col < 0 || row < 0 || (col + 1) * props.cellSize > props.containerWidth + 1) return;
-    target.value = { col, row };
+    const cell = cellAt(e.clientX - rect.left, e.clientY - rect.top);
+    if (cell) openWheel(cell);
 }
 
-function pick(character: DisplayCharacter) {
+function pick(entity: TokenEntity) {
     if (!target.value) return;
-    emit('place', { characterId: character.id, ...target.value });
-    target.value = null;
+    emit('place', { kind: entity.kind, refId: entity.refId, ...target.value });
+    closeWheel();
 }
 
 function removeAtTarget() {
-    if (tokenAtTarget.value) emit('remove', tokenAtTarget.value.characterId);
-    target.value = null;
+    if (tokenAtTarget.value) emit('remove', tokenAtTarget.value);
+    closeWheel();
 }
 
 // ── Drag to move ─────────────────────────────────────────────────────────────
 const DRAG_THRESHOLD = 6;
 const root = ref<HTMLElement | null>(null);
-const drag = ref<{ characterId: string; startX: number; startY: number; x: number; y: number; active: boolean } | null>(
+const drag = ref<{ ref: TokenRef; startX: number; startY: number; x: number; y: number; active: boolean } | null>(
     null
 );
 // A drag ends with a click on the grid; swallow it so it doesn't open the wheel.
@@ -105,11 +160,12 @@ function cellAt(x: number, y: number) {
 }
 
 const dragCell = computed(() => (drag.value?.active ? cellAt(drag.value.x, drag.value.y) : null));
+const dragEntity = computed(() => (drag.value ? entityByKey.value.get(keyOf(drag.value.ref)) : undefined));
 
-function onTokenDown(e: PointerEvent, characterId: string) {
+function onTokenDown(e: PointerEvent, token: GridToken) {
     if (!props.interactive || e.button !== 0) return;
     const { x, y } = localPoint(e);
-    drag.value = { characterId, startX: x, startY: y, x, y, active: false };
+    drag.value = { ref: { kind: token.kind, refId: token.refId }, startX: x, startY: y, x, y, active: false };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 }
 
@@ -128,17 +184,17 @@ function onTokenUp(e: PointerEvent) {
     setTimeout(() => (suppressClick = false), 0);
     const { x, y } = localPoint(e);
     const cell = cellAt(x, y);
-    const origin = props.tokens.find((t) => t.characterId === d.characterId);
+    const origin = props.tokens.find((t) => keyOf(t) === keyOf(d.ref));
     if (cell && origin && (cell.col !== origin.col || cell.row !== origin.row)) {
-        emit('move', d.characterId, cell.col, cell.row);
+        emit('move', d.ref, cell.col, cell.row);
     }
 }
 
-// A character leaving the scene or the grid being hidden should never leave a stale wheel.
+// A hidden grid or table mode should never leave a stale wheel.
 watch(
     () => props.interactive,
     (v) => {
-        if (!v) target.value = null;
+        if (!v) closeWheel();
     }
 );
 </script>
@@ -151,12 +207,12 @@ watch(
         @click="onGridClick"
     >
         <div
-            v-for="{ token, character } in placed"
-            :key="character.id"
+            v-for="{ token, entity } in placed"
+            :key="entity.key"
             class="absolute flex touch-none items-center justify-center"
             :class="[
                 interactive ? 'cursor-grab' : 'pointer-events-none',
-                drag?.active && drag.characterId === character.id ? 'opacity-30' : '',
+                drag?.active && keyOf(drag.ref) === entity.key ? 'opacity-30' : '',
             ]"
             :style="{
                 left: `${token.col * cellSize}px`,
@@ -164,15 +220,15 @@ watch(
                 width: `${cellSize}px`,
                 height: `${cellSize}px`,
             }"
-            @pointerdown="onTokenDown($event, character.id)"
+            @pointerdown="onTokenDown($event, token)"
             @pointermove="onTokenMove"
             @pointerup="onTokenUp"
             @pointercancel="drag = null"
         >
             <img
-                v-if="character.avatarUrl"
-                :src="character.avatarUrl"
-                :alt="character.name"
+                v-if="entity.imageUrl"
+                :src="entity.imageUrl"
+                :alt="entity.name"
                 draggable="false"
                 class="rounded-full object-cover shadow-lg ring-2 ring-white"
                 :style="{ width: `${cellSize * 0.84}px`, height: `${cellSize * 0.84}px` }"
@@ -182,12 +238,12 @@ watch(
                 class="flex items-center justify-center rounded-full bg-gray-700 font-bold text-white shadow-lg ring-2 ring-white"
                 :style="{ width: `${cellSize * 0.84}px`, height: `${cellSize * 0.84}px` }"
             >
-                {{ character.name.charAt(0).toUpperCase() }}
+                {{ entity.name.charAt(0).toUpperCase() }}
             </div>
         </div>
 
-        <!-- Drag preview: destination highlight + avatar following the pointer -->
-        <template v-if="drag?.active">
+        <!-- Drag preview: destination highlight + token following the pointer -->
+        <template v-if="drag?.active && dragEntity">
             <div
                 v-if="dragCell"
                 class="pointer-events-none absolute rounded-md bg-amber-400/25 ring-2 ring-amber-400"
@@ -199,8 +255,8 @@ watch(
                 }"
             />
             <img
-                v-if="characterById.get(drag.characterId)?.avatarUrl"
-                :src="characterById.get(drag.characterId)!.avatarUrl!"
+                v-if="dragEntity.imageUrl"
+                :src="dragEntity.imageUrl"
                 alt=""
                 class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full object-cover shadow-2xl ring-2 ring-amber-400"
                 :style="{
@@ -220,16 +276,16 @@ watch(
                     height: `${cellSize * 0.84}px`,
                 }"
             >
-                {{ characterById.get(drag.characterId)?.name.charAt(0).toUpperCase() }}
+                {{ dragEntity.name.charAt(0).toUpperCase() }}
             </div>
         </template>
 
-        <!-- Selection wheel -->
+        <!-- Selection wheel: categories first, then that category's options -->
         <Transition name="wheel">
             <div
                 v-if="target && interactive"
                 class="absolute inset-0 z-10 cursor-default"
-                @click.stop="target = null"
+                @click.stop="closeWheel"
             >
                 <div
                     class="absolute rounded-md ring-2 ring-amber-400"
@@ -249,34 +305,64 @@ watch(
                         :style="{ width: `${wheelRadius * 2 + WHEEL_AVATAR + 16}px`, height: `${wheelRadius * 2 + WHEEL_AVATAR + 16}px` }"
                     />
                     <button
-                        v-for="{ character, x, y } in wheelItems"
-                        :key="character.id"
+                        v-for="{ option, x, y } in wheelItems"
+                        :key="`${activeKind}-${option.key}`"
                         type="button"
-                        :title="character.name"
+                        :title="option.type === 'entity' ? option.entity.name : option.category.label"
                         class="absolute flex -translate-x-1/2 -translate-y-1/2 cursor-pointer flex-col items-center transition-transform hover:scale-110"
                         :style="{ left: `${x}px`, top: `${y}px` }"
-                        @click.stop="pick(character)"
+                        @click.stop="option.type === 'entity' ? pick(option.entity) : (activeKind = option.category.kind)"
                     >
-                        <img
-                            v-if="character.avatarUrl"
-                            :src="character.avatarUrl"
-                            :alt="character.name"
-                            class="rounded-full object-cover shadow-lg ring-2 ring-white/70 hover:ring-amber-400"
-                            :style="{ width: `${WHEEL_AVATAR}px`, height: `${WHEEL_AVATAR}px` }"
-                        >
-                        <span
-                            v-else
-                            class="flex items-center justify-center rounded-full bg-gray-700 font-bold text-white shadow-lg ring-2 ring-white/70 hover:ring-amber-400"
-                            :style="{ width: `${WHEEL_AVATAR}px`, height: `${WHEEL_AVATAR}px` }"
-                        >
-                            {{ character.name.charAt(0).toUpperCase() }}
-                        </span>
-                        <span class="mt-0.5 max-w-20 truncate rounded bg-black/70 px-1 text-[10px] text-gray-100">
-                            {{ character.name }}
-                        </span>
+                        <template v-if="option.type === 'entity'">
+                            <img
+                                v-if="option.entity.imageUrl"
+                                :src="option.entity.imageUrl"
+                                :alt="option.entity.name"
+                                class="rounded-full object-cover shadow-lg ring-2 ring-white/70 hover:ring-amber-400"
+                                :style="{ width: `${WHEEL_AVATAR}px`, height: `${WHEEL_AVATAR}px` }"
+                            >
+                            <span
+                                v-else
+                                class="flex items-center justify-center rounded-full bg-gray-700 font-bold text-white shadow-lg ring-2 ring-white/70 hover:ring-amber-400"
+                                :style="{ width: `${WHEEL_AVATAR}px`, height: `${WHEEL_AVATAR}px` }"
+                            >
+                                {{ option.entity.name.charAt(0).toUpperCase() }}
+                            </span>
+                            <span class="mt-0.5 max-w-20 truncate rounded bg-black/70 px-1 text-[10px] text-gray-100">
+                                {{ option.entity.name }}
+                            </span>
+                        </template>
+                        <template v-else>
+                            <span
+                                class="flex items-center justify-center rounded-full bg-gray-800 text-gray-100 shadow-lg ring-2 ring-white/70 hover:ring-amber-400"
+                                :style="{ width: `${WHEEL_AVATAR}px`, height: `${WHEEL_AVATAR}px` }"
+                            >
+                                <UIcon
+                                    :name="option.category.icon"
+                                    class="size-6"
+                                />
+                            </span>
+                            <span class="mt-0.5 rounded bg-black/70 px-1 text-[10px] text-gray-100">
+                                {{ option.category.label }}
+                            </span>
+                        </template>
+                    </button>
+
+                    <!-- Centre: back (inside a category), otherwise remove (when the cell holds a token) -->
+                    <button
+                        v-if="activeKind"
+                        type="button"
+                        title="Back"
+                        class="absolute flex size-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-gray-700 text-white shadow-lg hover:bg-gray-600"
+                        @click.stop="activeKind = null"
+                    >
+                        <UIcon
+                            name="i-heroicons-arrow-uturn-left"
+                            class="size-5"
+                        />
                     </button>
                     <button
-                        v-if="tokenAtTarget"
+                        v-else-if="tokenAtTarget"
                         type="button"
                         title="Remove token"
                         class="absolute flex size-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-red-600 text-white shadow-lg hover:bg-red-500"

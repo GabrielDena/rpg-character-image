@@ -117,7 +117,7 @@ export const displayState = pgTable('display_state', {
     hiddenTrackingCardIds: uuid('hidden_tracking_card_ids').array().default([]).notNull(),
     showGrid: boolean('show_grid').default(false).notNull(),
     gridColumns: integer('grid_columns').default(20).notNull(),
-    gridTokens: json('grid_tokens').$type<{ characterId: string; col: number; row: number }[]>().default([]).notNull(),
+    gridTokens: json('grid_tokens').$type<{ kind: 'character' | 'item'; refId: string; col: number; row: number }[]>().default([]).notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
 }, (t) => [
     unique('display_state_singleton_unique').on(t.singleton),

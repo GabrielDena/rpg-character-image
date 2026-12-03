@@ -14,8 +14,19 @@ import {
 
 type Db = ReturnType<typeof useDb>;
 
+/** Tokens saved before items existed were `{ characterId, col, row }`; read them as character tokens. */
+function normalizeGridTokens(raw: unknown): NonNullable<DisplayState['gridTokens']> {
+    if (!Array.isArray(raw)) return [];
+    return raw.map((t: { kind?: 'character' | 'item'; refId?: string; characterId?: string; col: number; row: number }) => ({
+        kind: t.kind ?? 'character',
+        refId: (t.refId ?? t.characterId)!,
+        col: t.col,
+        row: t.row,
+    }));
+}
+
 /** Display settings shared by every response shape; falls back to defaults when no row exists. */
-function settingsFields(state: DisplayState | undefined, activeIds: string[]) {
+function settingsFields(state: DisplayState | undefined, activeIds: string[], activeItemIds: string[]) {
     const tableSeats = state?.tableSeats ?? 4;
     return {
         galleryFitMode: (state?.galleryFitMode ?? 'cover') as 'cover' | 'contain',
@@ -31,8 +42,10 @@ function settingsFields(state: DisplayState | undefined, activeIds: string[]) {
         trackingCardsScale: state?.trackingCardsScale ?? 3,
         showGrid: state?.showGrid ?? false,
         gridColumns: state?.gridColumns ?? 20,
-        // Tokens of characters that left the scene (or were deleted) are dropped.
-        gridTokens: (state?.gridTokens ?? []).filter((t) => activeIds.includes(t.characterId)),
+        // Tokens whose character/item left the scene (or was deleted) are dropped.
+        gridTokens: normalizeGridTokens(state?.gridTokens).filter((t) =>
+            (t.kind === 'character' ? activeIds : activeItemIds).includes(t.refId)
+        ),
         useAltBackground: state?.useAltBackground ?? false,
         hiddenCharacterIds: state?.hiddenCharacterIds ?? [],
         hiddenTrackingCardIds: state?.hiddenTrackingCardIds ?? [],
@@ -50,7 +63,7 @@ function emptyDisplayResponse(state: DisplayState | undefined) {
         activeItemIds: [] as string[],
         activeItems: [],
         selectedBackground: null,
-        ...settingsFields(state, []),
+        ...settingsFields(state, [], []),
         trackingCards: [],
     };
 }
@@ -167,7 +180,7 @@ export default defineEventHandler(async () => {
         activeItemIds: itemIds,
         activeItems,
         selectedBackground,
-        ...settingsFields(state, ids),
+        ...settingsFields(state, ids, itemIds),
         trackingCards: enrichedTrackingCards,
     };
 });
