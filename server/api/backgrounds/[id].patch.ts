@@ -1,6 +1,6 @@
 import type { AdventurePayload } from '#shared/types/sync';
 import { eq } from 'drizzle-orm';
-import { backgrounds, useDb } from '../../db';
+import { adventures, backgrounds, useDb } from '../../db';
 
 export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id');
@@ -21,12 +21,17 @@ export default defineEventHandler(async (event) => {
 
     const db = useDb();
 
-    const existing = await db.select().from(backgrounds).where(eq(backgrounds.id, id));
-    const background = existing[0];
-    if (!background) throw createError({ statusCode: 404, message: 'Background not found' });
+    const [existing] = await db
+        .select({ background: backgrounds, systemId: adventures.systemId })
+        .from(backgrounds)
+        .innerJoin(adventures, eq(adventures.id, backgrounds.adventureId))
+        .where(eq(backgrounds.id, id));
+    if (!existing) throw createError({ statusCode: 404, message: 'Background not found' });
+    const { background } = existing;
 
     const ts = Date.now();
-    const pathPrefix = background.storagePath.split('/backgrounds/')[0];
+    // Same folder layout as backgrounds.post, from the rows rather than by parsing the old path.
+    const pathPrefix = `${existing.systemId}/${background.adventureId}`;
 
     const files = storageTransaction();
     let storagePath = background.storagePath;

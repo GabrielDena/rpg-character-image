@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { trackingCards, useDb } from '../../db';
+import { TRACKING_CARD_TYPES, trackingCards, useDb } from '../../db';
 import type { TrackingCardUpdatedPayload } from '#shared/types/sync';
 
 const bodySchema = z.object({
     title: z.string().min(1).max(255).optional(),
-    type: z.enum(['clue', 'juice', 'tag', 'status', 'score']).optional(),
+    type: z.enum(TRACKING_CARD_TYPES).optional(),
     value: z.number().nullable().optional(),
     characterId: z.string().uuid().nullable().optional(),
     sortOrder: z.number().int().optional(),

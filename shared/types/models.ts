@@ -1,92 +1,21 @@
-export interface System {
-    id: string;
-    name: string;
-    description: string | null;
-    createdAt: Date;
-}
+/**
+ * Domain types shared by the app and the server, derived from the Drizzle schema so they can't drift.
+ * Soft-delete columns are left out: reads filter deleted rows, so the client never sees one.
+ */
+import type * as schema from '../../server/db/schema';
 
-export interface Adventure {
-    id: string;
-    systemId: string;
-    name: string;
-    description: string | null;
-    playbookLabel: string | null;
-    createdAt: Date;
-}
+export type { TrackingCardType } from '../../server/db/schema';
 
-export interface Background {
-    id: string;
-    adventureId: string;
-    locationId: string | null;
-    name: string;
-    storagePath: string;
-    altStoragePath: string | null;
-    createdAt: Date;
-}
+export type System = schema.System;
+export type Adventure = Omit<schema.Adventure, 'deletedAt'>;
+export type Background = schema.Background;
+export type Character = Omit<schema.Character, 'deletedAt'>;
+export type Location = schema.Location;
+export type ItemCategory = schema.ItemCategory;
+export type TrackingCard = schema.TrackingCard;
 
-export interface Character {
-    id: string;
-    adventureId: string;
-    name: string;
-    type: 'pc' | 'npc';
-    playbook: string | null;
-    description: string | null;
-    avatarPath: string | null;
-    createdAt: Date;
-}
-
-export interface Location {
-    id: string;
-    adventureId: string;
-    name: string;
-    createdAt: Date;
-}
-
-export interface CharacterImage {
-    id: string;
-    characterId: string;
-    storagePath: string;
-    isProfile: boolean;
-    createdAt: Date;
-    url?: string | null;
-}
-
-export interface ItemCategory {
-    id: string;
-    adventureId: string;
-    name: string;
-    createdAt: Date;
-}
-
-export interface Item {
-    id: string;
-    adventureId: string;
-    categoryId: string | null;
-    name: string;
-    description: string | null;
-    storagePath: string | null;
-    createdAt: Date;
-    url?: string | null;
-}
-
-export interface CharacterGroup {
-    id: string;
-    adventureId: string;
-    name: string;
-    createdAt: Date;
-    memberIds?: string[];
-}
-
-export type TrackingCardType = 'clue' | 'juice' | 'tag' | 'status' | 'score';
-
-export interface TrackingCard {
-    id: string;
-    adventureId: string;
-    title: string;
-    type: TrackingCardType;
-    value: number | null;
-    characterId: string | null;
-    sortOrder: number;
-    createdAt: Date;
-}
-
+/** API responses add a public URL to image rows. */
+export type CharacterImage = schema.CharacterImage & { url?: string | null };
+export type Item = schema.Item & { url?: string | null };
+/** The groups list carries the ids of the (non-deleted) members. */
+export type CharacterGroup = schema.CharacterGroup & { memberIds?: string[] };

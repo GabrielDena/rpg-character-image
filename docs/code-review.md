@@ -246,4 +246,4 @@ One handler does: singleton row fetch, adventure+system join, character fetch, p
 Remaining items from the first review that were outside the priority table, now resolved:
 2.3 (`findField` / `fieldText` / `readFormDataOrThrow` in `server/utils/formData.ts`), 2.4–2.5 (`toBackgroundWithUrls`, `toItemWithUrl` in `server/utils/mappers.ts`), 2.8 (`usePassword` in all components), 4.5 (`saved-scenes.delete` schema), 8.2 (`buildMultiMap`), 8.3 (`uploadToStorage` / `removeFromStorage`), 8.4 (single `DisplayState` type shared by session and display pages).
 Already fixed earlier: 4.2, 4.3, 4.4, 4.7.
-Still open: 4.6 (path prefix derived by splitting `storagePath`), 8.5 (full re-export of schema types).
+~~Still open: 4.6, 8.5~~ ✅ Done (2026-12-03): background folder comes from the adventure row; `shared/types/models.ts` derives from the schema.

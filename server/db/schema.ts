@@ -17,6 +17,10 @@ import { sql } from 'drizzle-orm';
 
 export const characterTypeEnum = pgEnum('character_type', ['pc', 'npc']);
 
+/** Kinds of tracking card. Stored as varchar; the list is enforced by the API (zod) and typed here. */
+export const TRACKING_CARD_TYPES = ['clue', 'juice', 'tag', 'status', 'score'] as const;
+export type TrackingCardType = (typeof TRACKING_CARD_TYPES)[number];
+
 export const systems = pgTable('systems', {
     id: uuid('id').defaultRandom().primaryKey(),
     name: varchar('name', { length: 255 }).notNull(),
@@ -228,7 +232,7 @@ export const trackingCards = pgTable('tracking_cards', {
         .notNull()
         .references(() => adventures.id, { onDelete: 'cascade' }),
     title: varchar('title', { length: 255 }).notNull(),
-    type: varchar('type', { length: 20 }).notNull().default('tag'),
+    type: varchar('type', { length: 20 }).$type<TrackingCardType>().notNull().default('tag'),
     value: real('value'),
     characterId: uuid('character_id').references(() => characters.id, { onDelete: 'set null' }),
     sortOrder: integer('sort_order').default(0).notNull(),

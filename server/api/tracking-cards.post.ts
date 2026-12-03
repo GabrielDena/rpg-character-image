@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { trackingCards, useDb } from '../db';
+import { TRACKING_CARD_TYPES, trackingCards, useDb } from '../db';
 import type { TrackingCardUpdatedPayload } from '#shared/types/sync';
 
 const bodySchema = z.object({
     adventureId: z.string().uuid(),
     title: z.string().min(1).max(255),
-    type: z.enum(['clue', 'juice', 'tag', 'status', 'score']),
+    type: z.enum(TRACKING_CARD_TYPES),
     value: z.number().nullable().optional(),
     characterId: z.string().uuid().nullable().optional(),
 });
