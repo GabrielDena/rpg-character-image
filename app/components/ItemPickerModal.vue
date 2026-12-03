@@ -5,6 +5,9 @@ const props = defineProps<{
     open: boolean;
     items: Item[];
     activeIds: string[];
+    title?: string;
+    /** Items that can't be picked again (already owned). When given, only newly picked ids are confirmed. */
+    ownedIds?: string[];
 }>();
 
 const emit = defineEmits<{
@@ -12,6 +15,7 @@ const emit = defineEmits<{
     confirm: [ids: string[]];
 }>();
 
+const adding = computed(() => !!props.ownedIds);
 const search = ref('');
 const selected = ref<Set<string>>(new Set());
 
@@ -30,12 +34,13 @@ watch(
     (val) => {
         if (val) {
             search.value = '';
-            selected.value = new Set(props.activeIds);
+            selected.value = new Set(adding.value ? [] : props.activeIds);
         }
     }
 );
 
 function toggle(id: string) {
+    if (props.ownedIds?.includes(id)) return;
     const next = new Set(selected.value);
     if (next.has(id)) next.delete(id);
     else next.add(id);
@@ -51,7 +56,7 @@ function confirm() {
 <template>
     <UModal
         :open="open"
-        title="Add Items to Session"
+        :title="title ?? 'Add Items to Session'"
         :ui="{ content: 'sm:max-w-md' }"
         :content="{ onOpenAutoFocus: (e: Event) => e.preventDefault() }"
         @update:open="emit('update:open', $event)"
@@ -88,11 +93,13 @@ function confirm() {
                     >
                         <button
                             class="relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors"
-                            :class="
+                            :class="[
                                 selected.has(item.id)
                                     ? 'bg-violet-500/15 ring-1 ring-violet-500/40'
-                                    : 'hover:bg-gray-800'
-                            "
+                                    : 'hover:bg-gray-800',
+                                ownedIds?.includes(item.id) ? 'opacity-50' : '',
+                            ]"
+                            :disabled="ownedIds?.includes(item.id)"
                             @click="toggle(item.id)"
                         >
                             <div class="size-9 shrink-0 overflow-hidden rounded-lg bg-gray-800">
@@ -123,8 +130,14 @@ function confirm() {
                                     {{ item.description }}
                                 </p>
                             </div>
+                            <span
+                                v-if="ownedIds?.includes(item.id)"
+                                class="shrink-0 text-xs text-gray-500"
+                            >
+                                Owned
+                            </span>
                             <UIcon
-                                v-if="selected.has(item.id)"
+                                v-else-if="selected.has(item.id)"
                                 name="i-heroicons-check-circle-solid"
                                 class="size-5 shrink-0 text-violet-400"
                             />
@@ -145,7 +158,12 @@ function confirm() {
                     >
                         Cancel
                     </UButton>
-                    <UButton @click="confirm">Confirm</UButton>
+                    <UButton
+                        :disabled="adding && !selected.size"
+                        @click="confirm"
+                    >
+                        {{ adding ? 'Add' : 'Confirm' }}
+                    </UButton>
                 </div>
             </div>
         </template>

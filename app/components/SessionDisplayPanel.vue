@@ -31,6 +31,7 @@ const emit = defineEmits<{
     toggleShowCharacters: [];
     toggleShowItems: [];
     openItems: [];
+    openInventory: [];
     toggleShowTrackingCards: [];
     increaseTrackingCardsScale: [];
     decreaseTrackingCardsScale: [];
@@ -82,6 +83,15 @@ function onTableConfirm(config: { shape: 'round' | 'square' | 'rectangle'; seats
                     :label="props.activeItemCount ? `Manage (${props.activeItemCount})` : 'Manage'"
                     class="w-full justify-start"
                     @click="emit('openItems')"
+                />
+                <UButton
+                    size="sm"
+                    color="neutral"
+                    variant="ghost"
+                    icon="i-heroicons-user-group"
+                    label="Inventory"
+                    class="w-full justify-start"
+                    @click="emit('openInventory')"
                 />
             </section>
 

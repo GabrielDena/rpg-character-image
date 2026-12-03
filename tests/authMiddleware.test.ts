@@ -59,6 +59,9 @@ describe('auth middleware', () => {
             ['PATCH', '/api/display-state'],
             ['GET', '/api/display-state'],
             ['POST', '/api/rooms'],
+            ['POST', '/api/character-items'],
+            ['PATCH', '/api/character-items/abc'],
+            ['DELETE', '/api/character-items/abc'],
             ['GET', '/api/characters/abc/avatar/extra'],
         ]) {
             await expect(call(m!, p!)).rejects.toMatchObject({ statusCode: 403 });

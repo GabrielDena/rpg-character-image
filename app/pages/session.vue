@@ -5,6 +5,7 @@ import type { SavedScene } from '~/types/scene';
 const store = useAppStore();
 const loadingState = ref(false);
 const showItemsModal = ref(false);
+const showInventoryModal = ref(false);
 
 const {
     allCharacters,
@@ -298,6 +299,7 @@ onMounted(async () => {
                                 @toggle-show-characters="toggleShowCharacters"
                                 @toggle-show-items="toggleShowItems"
                                 @open-items="showItemsModal = true"
+                                @open-inventory="showInventoryModal = true"
                                 @toggle-show-tracking-cards="toggleShowTrackingCards"
                                 @increase-tracking-cards-scale="changeTrackingCardsScale(1)"
                                 @decrease-tracking-cards-scale="changeTrackingCardsScale(-1)"
@@ -360,20 +362,24 @@ onMounted(async () => {
                     </div>
                 </div>
 
+                <SessionInventoryModal
+                    v-model:open="showInventoryModal"
+                    :characters="pcCharacters"
+                    :all-items="allItems"
+                />
+
                 <UModal
                     v-model:open="showItemsModal"
                     title="Items"
                     :ui="{ content: 'sm:max-w-md' }"
                 >
                     <template #body>
-                        <div class="h-96">
-                            <SessionItemsPanel
-                                :all-items="allItems"
-                                :active-ids="activeItemIds"
-                                :saving="savingItems"
-                                @update="onItemsUpdated"
-                            />
-                        </div>
+                        <SessionItemsPanel
+                            :all-items="allItems"
+                            :active-ids="activeItemIds"
+                            :saving="savingItems"
+                            @update="onItemsUpdated"
+                        />
                     </template>
                 </UModal>
             </div>

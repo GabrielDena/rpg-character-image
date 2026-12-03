@@ -22,20 +22,17 @@ const activeItems = computed(() =>
 </script>
 
 <template>
-    <SessionCard
-        title="Items"
-        class="h-full"
-    >
-        <template #action>
-            <UButton
-                size="xs"
-                color="neutral"
-                variant="ghost"
-                icon="i-heroicons-plus"
-                :loading="saving"
-                @click="void (showPicker = true)"
-            />
-        </template>
+    <div class="space-y-3">
+        <UButton
+            size="sm"
+            color="neutral"
+            variant="outline"
+            leading-icon="i-heroicons-plus"
+            :loading="saving"
+            @click="void (showPicker = true)"
+        >
+            Add items
+        </UButton>
 
         <div
             v-if="!activeItems.length"
@@ -50,12 +47,12 @@ const activeItems = computed(() =>
 
         <ul
             v-else
-            class="flex flex-col"
+            class="max-h-80 overflow-y-auto"
         >
             <li
                 v-for="item in activeItems"
                 :key="item.id"
-                class="flex items-center gap-2 px-3 py-2 transition-colors hover:bg-gray-800"
+                class="flex items-center gap-2 rounded-lg px-2 py-2 transition-colors hover:bg-gray-800"
             >
                 <div class="size-6 shrink-0 overflow-hidden rounded bg-gray-800">
                     <img
@@ -75,27 +72,30 @@ const activeItems = computed(() =>
                     </div>
                 </div>
                 <span class="min-w-0 flex-1 truncate text-sm text-gray-300">{{ item.name }}</span>
-                <button @click="emit('update', activeIds.filter((i) => i !== item.id))">
+                <button
+                    :aria-label="`Remove ${item.name}`"
+                    @click="emit('update', activeIds.filter((i) => i !== item.id))"
+                >
                     <UIcon
                         name="i-heroicons-x-mark"
                         class="size-3.5 text-gray-500 hover:text-red-400"
                     />
                 </button>
             </li>
-            <li class="border-t border-gray-800">
-                <button
-                    class="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-600 transition-colors hover:bg-gray-800 hover:text-red-400"
-                    :disabled="saving"
-                    @click="void (showRemoveAllModal = true)"
-                >
-                    <UIcon
-                        name="i-heroicons-trash"
-                        class="size-3.5 shrink-0"
-                    />
-                    <span>Remove all items</span>
-                </button>
-            </li>
         </ul>
+
+        <button
+            v-if="activeItems.length"
+            class="flex w-full items-center gap-2 border-t border-gray-800 px-2 pt-3 text-sm text-gray-600 transition-colors hover:text-red-400"
+            :disabled="saving"
+            @click="void (showRemoveAllModal = true)"
+        >
+            <UIcon
+                name="i-heroicons-trash"
+                class="size-3.5 shrink-0"
+            />
+            <span>Remove all items</span>
+        </button>
 
         <ItemPickerModal
             v-model:open="showPicker"
@@ -103,7 +103,7 @@ const activeItems = computed(() =>
             :active-ids="activeIds"
             @confirm="emit('update', $event)"
         />
-    </SessionCard>
+    </div>
 
     <UModal
         :open="showRemoveAllModal"
