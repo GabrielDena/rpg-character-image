@@ -156,6 +156,7 @@ export function useSessionDisplay() {
     const isSaving = computed(
         () =>
             savingFitMode.value ||
+            savingBgFitMode.value ||
             savingTableConfig.value ||
             savingShowCharacters.value ||
             savingShowItems.value ||

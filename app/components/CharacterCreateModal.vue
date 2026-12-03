@@ -267,16 +267,19 @@ async function confirmDeleteImage() {
     }
 }
 
+/** Uploads the avatar and pending images; returns how many uploads failed (each one is still attempted). */
 async function uploadAvatarAndImages(characterId: string) {
+    let failed = 0;
+    const markFailed = () => {
+        failed++;
+    };
     if (avatarBlob.value) {
         const fd = new FormData();
         fd.append('file', avatarBlob.value, 'avatar.jpg');
         fd.append('characterId', characterId);
         fd.append('adventureId', props.adventureId);
         fd.append('systemId', props.systemId);
-        await $fetch(`/api/characters/${characterId}/avatar`, { method: 'POST', body: fd }).catch(
-            () => {}
-        );
+        await $fetch(`/api/characters/${characterId}/avatar`, { method: 'POST', body: fd }).catch(markFailed);
     }
     for (const img of imagesPreviews.value) {
         const fd = new FormData();
@@ -285,8 +288,10 @@ async function uploadAvatarAndImages(characterId: string) {
         fd.append('adventureId', props.adventureId);
         fd.append('systemId', props.systemId);
         fd.append('isProfile', String(img.isDefault));
-        await $fetch('/api/character-images', { method: 'POST', body: fd }).catch(() => {});
+        await $fetch('/api/character-images', { method: 'POST', body: fd }).catch(markFailed);
     }
+    if (failed) toast.add({ title: `${failed} image upload${failed > 1 ? 's' : ''} failed`, color: 'error' });
+    return failed;
 }
 
 async function confirmDeleteCharacter() {

@@ -68,7 +68,7 @@ function emptyDisplayResponse(state: DisplayState | undefined) {
     };
 }
 
-async function resolveActiveCharacters(db: Db, ids: string[]) {
+async function resolveActiveCharacters(db: Db, adventureId: string, ids: string[]) {
     if (!ids.length) return [];
 
     const [profileImages, rows] = await Promise.all([
@@ -76,7 +76,10 @@ async function resolveActiveCharacters(db: Db, ids: string[]) {
             .select()
             .from(characterImages)
             .where(and(inArray(characterImages.characterId, ids), eq(characterImages.isProfile, true))),
-        db.select().from(characters).where(and(inArray(characters.id, ids), isNull(characters.deletedAt))),
+        db
+            .select()
+            .from(characters)
+            .where(and(inArray(characters.id, ids), eq(characters.adventureId, adventureId), isNull(characters.deletedAt))),
     ]);
 
     const profileImageByCharacterId = Object.fromEntries(
@@ -92,22 +95,22 @@ async function resolveActiveCharacters(db: Db, ids: string[]) {
         .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
 }
 
-async function resolveActiveItems(db: Db, itemIds: string[]) {
+async function resolveActiveItems(db: Db, adventureId: string, itemIds: string[]) {
     if (!itemIds.length) return [];
     const rows = await db
         .select()
         .from(itemsTable)
-        .where(inArray(itemsTable.id, itemIds));
+        .where(and(inArray(itemsTable.id, itemIds), eq(itemsTable.adventureId, adventureId)));
     return rows.map((item) => ({
         ...item,
         url: item.storagePath ? getPublicUrl(item.storagePath) : null,
     }));
 }
 
-async function resolveSelectedBackground(db: Db, backgroundId: string | null) {
+async function resolveSelectedBackground(db: Db, adventureId: string, backgroundId: string | null) {
     if (!backgroundId) return null;
     const [bg] = await db.select().from(backgrounds)
-        .where(eq(backgrounds.id, backgroundId))
+        .where(and(eq(backgrounds.id, backgroundId), eq(backgrounds.adventureId, adventureId)))
         .limit(1);
     if (!bg) return null;
     return {
@@ -161,9 +164,10 @@ export default defineEventHandler(async () => {
     const storedItemIds = state.activeItemIds ?? [];
 
     const [activeCharacters, activeItems, selectedBackground, enrichedTrackingCards] = await Promise.all([
-        resolveActiveCharacters(db, storedIds),
-        resolveActiveItems(db, storedItemIds),
-        resolveSelectedBackground(db, state.selectedBackgroundId),
+        // Scoped to the adventure: ids left over from the previous campaign must not show up after a switch.
+        resolveActiveCharacters(db, adventureId, storedIds),
+        resolveActiveItems(db, adventureId, storedItemIds),
+        resolveSelectedBackground(db, adventureId, state.selectedBackgroundId),
         resolveTrackingCards(db, adventureId),
     ]);
 

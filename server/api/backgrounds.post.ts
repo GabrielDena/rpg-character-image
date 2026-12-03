@@ -16,12 +16,12 @@ export default defineEventHandler(async (event) => {
 
     const ts = Date.now();
     const folder = `${systemId}/${adventureId}/backgrounds`;
-    const storagePath = `${folder}/${ts}-${fileField.filename ?? 'background'}`;
+    const storagePath = `${folder}/${ts}-${storageFileName(fileField.filename, 'background')}`;
     await uploadToStorage(storagePath, fileField.data, fileField.type);
 
     let altStoragePath: string | null = null;
     if (altFileField?.data) {
-        altStoragePath = `${folder}/${ts}-alt-${altFileField.filename ?? 'background'}`;
+        altStoragePath = `${folder}/${ts}-alt-${storageFileName(altFileField.filename, 'background')}`;
         await uploadToStorage(altStoragePath, altFileField.data, altFileField.type);
     }
 

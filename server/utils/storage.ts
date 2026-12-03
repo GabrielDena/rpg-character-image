@@ -22,3 +22,18 @@ export async function removeFromStorage(storagePaths: (string | null | undefined
     const { error } = await supabaseAdmin().storage.from(STORAGE_BUCKET).remove(paths);
     if (error) console.warn('[storage] Could not remove files:', error.message, paths);
 }
+
+/**
+ * A storage-safe version of an uploaded file's name. Supabase rejects keys with non-ASCII characters
+ * ("dragão.png" → "Invalid key") and the client cuts a key at `#` or `?`, so keep only ASCII word
+ * characters, dots and dashes.
+ */
+export function storageFileName(filename: string | undefined, fallback: string): string {
+    const cleaned = (filename ?? '')
+        .normalize('NFKD')
+        .replace(/[̀-ͯ]/g, '')
+        .replace(/[^\w.-]+/g, '-')
+        .replace(/-{2,}/g, '-')
+        .replace(/^[-.]+|-+$/g, '');
+    return cleaned || fallback;
+}

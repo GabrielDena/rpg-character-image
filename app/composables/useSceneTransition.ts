@@ -17,12 +17,18 @@ export function useSceneTransition(fetchState: () => Promise<void>, isBusy: Ref<
         if (transitionPhase.value !== 'idle' || isBusy.value) return;
         activeTransition.value = TRANSITIONS[Math.floor(Math.random() * TRANSITIONS.length)]!;
         transitionPhase.value = 'covering';
-        await wait(COVER_DURATION_MS);
-        await fetchState();
-        await wait(PRELOAD_BUFFER_MS);
-        transitionPhase.value = 'revealing';
-        await wait(REVEAL_DURATION_MS);
-        transitionPhase.value = 'idle';
+        try {
+            await wait(COVER_DURATION_MS);
+            await fetchState();
+            await wait(PRELOAD_BUFFER_MS);
+        } catch (e) {
+            console.warn('[display] Could not refresh during the scene transition:', e);
+        } finally {
+            // Always uncover: a stuck cover would also block every later refresh.
+            transitionPhase.value = 'revealing';
+            await wait(REVEAL_DURATION_MS);
+            transitionPhase.value = 'idle';
+        }
     }
 
     return { transitionPhase, activeTransition, triggerSceneTransition };

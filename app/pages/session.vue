@@ -79,14 +79,19 @@ const {
 const { activeAdventureId, activeAdventure, activeSystem, settingAdventure, setActive, onAdventureSelected, onAdventureCleared } =
     useSessionAdventure({
         onSelected: async (adventure) => {
-            activeItemIds.value = [];
             backgrounds.reset();
-            await Promise.all([
+            const [state] = await Promise.all([
+                $fetch<DisplayStateResponse>('/api/display-state'),
                 fetchCharacters(adventure.id),
                 fetchItems(adventure.id),
                 fetchBackgrounds(adventure.id),
                 fetchLocations(adventure.id),
             ]);
+            // The server scopes the scene to the new adventure; take it from there, not from the old campaign.
+            applyDisplayState(state);
+            activeCharacterIds.value = state.activeCharacterIds;
+            activeCharacters.value = state.activeCharacters;
+            selectedBackground.value = state.selectedBackground;
         },
         onCleared: () => {
             characters.reset();
@@ -146,9 +151,8 @@ watch(
 // ── Init ───────────────────────────────────────────────────────────────────────
 onMounted(async () => {
     loadingState.value = true;
-    const state = await $fetch<DisplayStateResponse>('/api/display-state');
-
     try {
+        const state = await $fetch<DisplayStateResponse>('/api/display-state');
         if (state.activeAdventureId && state.adventure && state.system) {
             setActive(state.adventure, state.system);
             activeCharacterIds.value = state.activeCharacterIds;

@@ -17,7 +17,7 @@ export default defineEventHandler(async (event) => {
     await assertCharacterAccess(event, characterId);
 
     const isProfile = isProfileStr === 'true';
-    const filename = `${Date.now()}-${fileField.filename ?? 'image'}`;
+    const filename = `${Date.now()}-${storageFileName(fileField.filename, 'image')}`;
     const storagePath = `${systemId}/${adventureId}/characters/${characterId}/${filename}`;
     await uploadToStorage(storagePath, fileField.data, fileField.type);
 

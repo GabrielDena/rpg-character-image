@@ -1,5 +1,5 @@
 import type { CharacterUpdatedPayload } from '#shared/types/sync';
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { characterImages, useDb } from '../../db';
 
 /** Images are hard-deleted: the row goes and so does the file in storage. */
@@ -17,6 +17,17 @@ export default defineEventHandler(async (event) => {
     if (!image) throw createError({ statusCode: 404, message: 'Image not found' });
 
     await removeFromStorage([image.storagePath]);
+
+    // Keep a profile image when there are others left, matching what the editor shows.
+    if (image.isProfile) {
+        const [next] = await db
+            .select({ id: characterImages.id })
+            .from(characterImages)
+            .where(eq(characterImages.characterId, image.characterId))
+            .orderBy(asc(characterImages.createdAt))
+            .limit(1);
+        if (next) await db.update(characterImages).set({ isProfile: true }).where(eq(characterImages.id, next.id));
+    }
 
     const payload: CharacterUpdatedPayload = {
         type: 'character-updated',

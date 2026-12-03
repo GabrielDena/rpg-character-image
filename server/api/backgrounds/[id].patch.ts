@@ -1,3 +1,4 @@
+import type { AdventurePayload } from '#shared/types/sync';
 import { eq } from 'drizzle-orm';
 import { backgrounds, useDb } from '../../db';
 
@@ -29,7 +30,7 @@ export default defineEventHandler(async (event) => {
 
     let storagePath = background.storagePath;
     if (fileField?.data) {
-        const newPath = `${pathPrefix}/backgrounds/${ts}-${fileField.filename ?? 'background'}`;
+        const newPath = `${pathPrefix}/backgrounds/${ts}-${storageFileName(fileField.filename, 'background')}`;
         await uploadToStorage(newPath, fileField.data, fileField.type);
         await removeFromStorage([background.storagePath]);
         storagePath = newPath;
@@ -40,7 +41,7 @@ export default defineEventHandler(async (event) => {
         await removeFromStorage([background.altStoragePath]);
         altStoragePath = null;
     } else if (altFileField?.data) {
-        const newAltPath = `${pathPrefix}/backgrounds/${ts}-alt-${altFileField.filename ?? 'background'}`;
+        const newAltPath = `${pathPrefix}/backgrounds/${ts}-alt-${storageFileName(altFileField.filename, 'background')}`;
         await uploadToStorage(newAltPath, altFileField.data, altFileField.type);
         await removeFromStorage([background.altStoragePath]);
         altStoragePath = newAltPath;
@@ -52,5 +53,11 @@ export default defineEventHandler(async (event) => {
         .where(eq(backgrounds.id, id))
         .returning();
 
-    return { background: toBackgroundWithUrls(rows[0]!) };
+    const updated = rows[0];
+    if (!updated) throw createError({ statusCode: 404, message: 'Background not found' });
+
+    const payload: AdventurePayload = { type: 'adventure-updated', data: { activeAdventureId: updated.adventureId } };
+    broadcast(payload);
+
+    return { background: toBackgroundWithUrls(updated) };
 });

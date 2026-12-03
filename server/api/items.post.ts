@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
 
     let storagePath: string | null = null;
     if (fileField?.data) {
-        storagePath = `${systemId}/${adventureId}/items/${Date.now()}-${fileField.filename ?? 'item'}`;
+        storagePath = `${systemId}/${adventureId}/items/${Date.now()}-${storageFileName(fileField.filename, 'item')}`;
         await uploadToStorage(storagePath, fileField.data, fileField.type);
     }
 

@@ -58,7 +58,7 @@ async function fetchCards() {
     }
 }
 
-onMounted(fetchCards);
+watch(() => props.adventureId, fetchCards, { immediate: true });
 
 watch(() => store.trackingCardsVersion, fetchCards);
 

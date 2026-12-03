@@ -1,5 +1,5 @@
 import type { CharacterUpdatedPayload } from '#shared/types/sync';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { characters, useDb } from '../../../db';
 
 export default defineEventHandler(async (event) => {
@@ -17,18 +17,23 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 400, message: 'Missing required fields' });
     }
 
-    const storagePath = `${systemId}/${adventureId}/characters/${id}/avatar.jpg`;
-
-    await uploadToStorage(storagePath, fileField.data, 'image/jpeg', { upsert: true });
+    // A new key per upload: public URLs are cached (browser + CDN), so reusing one key kept showing the old avatar.
+    const storagePath = `${systemId}/${adventureId}/characters/${id}/avatar-${Date.now()}.jpg`;
 
     const db = useDb();
-    const rows = await db
-        .update(characters)
-        .set({ avatarPath: storagePath })
-        .where(eq(characters.id, id))
-        .returning();
+    const alive = and(eq(characters.id, id), isNull(characters.deletedAt));
+    const previous = (await db.select({ avatarPath: characters.avatarPath }).from(characters).where(alive))[0];
+    if (!previous) throw createError({ statusCode: 404, message: 'Character not found' });
+
+    await uploadToStorage(storagePath, fileField.data, 'image/jpeg');
+
+    const rows = await db.update(characters).set({ avatarPath: storagePath }).where(alive).returning();
     const character = rows[0];
-    if (!character) throw createError({ statusCode: 404, message: 'Character not found' });
+    if (!character) {
+        await removeFromStorage([storagePath]);
+        throw createError({ statusCode: 404, message: 'Character not found' });
+    }
+    if (previous.avatarPath && previous.avatarPath !== storagePath) await removeFromStorage([previous.avatarPath]);
 
     const payload: CharacterUpdatedPayload = {
         type: 'character-updated',

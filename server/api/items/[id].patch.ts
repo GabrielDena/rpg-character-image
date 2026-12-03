@@ -1,3 +1,4 @@
+import type { AdventurePayload } from '#shared/types/sync';
 import { eq } from 'drizzle-orm';
 import { items, useDb } from '../../db';
 
@@ -31,10 +32,13 @@ export default defineEventHandler(async (event) => {
     if (clearImage && storagePath) {
         await removeFromStorage([storagePath]);
         storagePath = null;
-    } else if (fileField?.data && systemId && adventureId) {
+    } else if (fileField?.data) {
+        if (!systemId || !adventureId) throw createError({ statusCode: 400, message: 'Missing required fields' });
+        // Upload first so a failed upload doesn't leave the item pointing at a deleted file.
+        const newPath = `${systemId}/${adventureId}/items/${Date.now()}-${storageFileName(fileField.filename, 'item')}`;
+        await uploadToStorage(newPath, fileField.data, fileField.type);
         await removeFromStorage([storagePath]);
-        storagePath = `${systemId}/${adventureId}/items/${Date.now()}-${fileField.filename ?? 'item'}`;
-        await uploadToStorage(storagePath, fileField.data, fileField.type);
+        storagePath = newPath;
     }
 
     const rows = await db
@@ -49,6 +53,9 @@ export default defineEventHandler(async (event) => {
         .returning();
     const item = rows[0];
     if (!item) throw createError({ statusCode: 500, message: 'Failed to update item' });
+
+    const payload: AdventurePayload = { type: 'adventure-updated', data: { activeAdventureId: item.adventureId } };
+    broadcast(payload);
 
     return { item: toItemWithUrl(item) };
 });

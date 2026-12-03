@@ -2,7 +2,12 @@ export const useSyncSocket = () => {
     const store = useAppStore();
 
     function handleMessage(_ws: WebSocket, event: MessageEvent) {
-        const message: WSPayload = JSON.parse(event.data);
+        let message: WSPayload;
+        try {
+            message = JSON.parse(event.data);
+        } catch {
+            return;
+        }
 
         switch (message.type) {
             case 'background-updated':
@@ -30,11 +35,20 @@ export const useSyncSocket = () => {
         }
     }
 
+    let hasConnected = false;
+
     const { status, open } = useWebSocket('/ws/sync', {
         autoReconnect: true,
         immediate: false,
         onConnected: () => {
             console.log('Connected to sync socket');
+            // After a reconnect, refetch: messages sent while we were offline are gone.
+            if (hasConnected) {
+                store.notify('display');
+                store.notify('scenes');
+                store.notify('tracking-cards');
+            }
+            hasConnected = true;
         },
         onDisconnected: () => {
             console.log('Disconnected from sync socket');

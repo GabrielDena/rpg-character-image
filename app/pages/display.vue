@@ -51,25 +51,9 @@ async function fetchState() {
     store.setAltBackground(data.useAltBackground);
 }
 
-onMounted(fetchState);
+onMounted(() => fetchState().catch(() => {}));
 
 const store = useAppStore();
-watch(
-    () => store.displayStateVersion,
-    () => {
-        if (transitionPhase.value === 'idle') fetchState();
-    }
-);
-watch(
-    () => store.trackingCardsVersion,
-    () => fetchState(),
-);
-watch(
-    () => store.displayTransitionVersion,
-    () => {
-        triggerSceneTransition();
-    }
-);
 watch(
     () => store.altBackground,
     (val) => {
@@ -111,6 +95,34 @@ const {
 
 // ── Scene transition ──────────────────────────────────────────────────────────
 const { transitionPhase, activeTransition, triggerSceneTransition } = useSceneTransition(fetchState, swapping);
+
+// A transition message bumps both counters in the same tick. Handled separately, the plain refetch ran
+// first and swapped the scene before the cover was up; updates during a transition were also dropped.
+let refreshAfterTransition = false;
+function refreshWhenIdle() {
+    if (transitionPhase.value === 'idle') fetchState().catch(() => {});
+    else refreshAfterTransition = true;
+}
+watch(
+    () => [store.displayStateVersion, store.displayTransitionVersion] as const,
+    ([, transition], [, prevTransition]) => {
+        if (transition !== prevTransition && transitionPhase.value === 'idle' && !swapping.value) {
+            triggerSceneTransition();
+        } else {
+            refreshWhenIdle();
+        }
+    }
+);
+watch(() => store.trackingCardsVersion, refreshWhenIdle);
+watch(
+    () => transitionPhase.value,
+    (phase) => {
+        if (phase === 'idle' && refreshAfterTransition) {
+            refreshAfterTransition = false;
+            fetchState().catch(() => {});
+        }
+    }
+);
 
 // ── Lightbox ────────────────────────────────────────────────────────────────
 const focusedCharacter = ref<DisplayCharacter | null>(null);
