@@ -159,25 +159,38 @@ const isSaving = computed(
         display.isSaving.value
 );
 
-watch(
-    () => store.displayStateVersion,
-    async () => {
-        if (isSaving.value || !activeAdventureId.value) return;
-        try {
-            const adventureId = activeAdventureId.value;
-            const [state] = await Promise.all([
-                $fetch<DisplayStateResponse>('/api/display-state'),
-                fetchCharacters(adventureId),
-            ]);
-            applyDisplayState(state);
-            activeCharacterIds.value = state.activeCharacterIds;
-            activeCharacters.value = state.activeCharacters;
-            selectedBackground.value = state.selectedBackground;
-        } catch {
-            // non-fatal
-        }
+// An update that lands while we're saving may come from another tab; refetch once the save is done
+// instead of dropping it. (Our own echo just refetches what we already have.)
+let refreshPending = false;
+
+async function refreshFromServer() {
+    if (!activeAdventureId.value) return;
+    if (isSaving.value) {
+        refreshPending = true;
+        return;
     }
-);
+    try {
+        const adventureId = activeAdventureId.value;
+        const [state] = await Promise.all([
+            $fetch<DisplayStateResponse>('/api/display-state'),
+            fetchCharacters(adventureId),
+        ]);
+        applyDisplayState(state);
+        activeCharacterIds.value = state.activeCharacterIds;
+        activeCharacters.value = state.activeCharacters;
+        selectedBackground.value = state.selectedBackground;
+    } catch {
+        // non-fatal
+    }
+}
+
+watch(() => store.displayStateVersion, refreshFromServer);
+watch(isSaving, (saving) => {
+    if (!saving && refreshPending) {
+        refreshPending = false;
+        void refreshFromServer();
+    }
+});
 
 // ── Init ───────────────────────────────────────────────────────────────────────
 onMounted(async () => {
