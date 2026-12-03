@@ -280,6 +280,8 @@ const imageStyle = computed<CSSProperties>(() => {
             />
         </Transition>
 
+        <DisplayRoomCode />
+
         <SceneTransitionOverlay
             v-if="transitionPhase !== 'idle'"
             :phase="transitionPhase"
