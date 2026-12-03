@@ -172,6 +172,18 @@ async function placeToken(token: GridToken) {
     await persistTokens([...tokens, token]);
 }
 
+/** Moves a token; dropping onto an occupied cell swaps the two tokens. */
+function moveToken(characterId: string, col: number, row: number) {
+    const moving = state.value.gridTokens.find((t) => t.characterId === characterId);
+    if (!moving) return;
+    const tokens = state.value.gridTokens.map((t) => {
+        if (t.characterId === characterId) return { ...t, col, row };
+        if (t.col === col && t.row === row) return { ...t, col: moving.col, row: moving.row };
+        return t;
+    });
+    return persistTokens(tokens);
+}
+
 function removeToken(characterId: string) {
     return persistTokens(state.value.gridTokens.filter((t) => t.characterId !== characterId));
 }
@@ -228,10 +240,10 @@ const imageStyle = computed<CSSProperties>(() => {
             />
         </template>
         <!-- Empty state (scene only) -->
-        <!-- Character images (scene only) -->
+        <!-- Character images (scene only, hidden while the tactical grid is showing) -->
         <Transition name="fade">
             <div
-                v-if="count > 0 && displayMode === 'scene' && state.showCharacters"
+                v-if="count > 0 && displayMode === 'scene' && state.showCharacters && !state.showGrid"
                 class="relative z-10 h-full w-full overflow-hidden"
                 :style="{ columnCount: cols, columnGap: '4px' }"
             >
@@ -266,6 +278,7 @@ const imageStyle = computed<CSSProperties>(() => {
                     :interactive="displayMode === 'scene'"
                     @place="placeToken"
                     @remove="removeToken"
+                    @move="moveToken"
                 />
             </div>
         </Transition>

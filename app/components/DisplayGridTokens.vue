@@ -15,6 +15,7 @@ const props = defineProps<{
 const emit = defineEmits<{
     place: [token: GridToken];
     remove: [characterId: string];
+    move: [characterId: string, col: number, row: number];
 }>();
 
 const WHEEL_AVATAR = 52;
@@ -62,7 +63,7 @@ const wheelItems = computed(() =>
 );
 
 function onGridClick(e: MouseEvent) {
-    if (!props.interactive) return;
+    if (!props.interactive || suppressClick) return;
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const col = Math.floor((e.clientX - rect.left) / props.cellSize);
     const row = Math.floor((e.clientY - rect.top) / props.cellSize);
@@ -81,6 +82,58 @@ function removeAtTarget() {
     target.value = null;
 }
 
+// ── Drag to move ─────────────────────────────────────────────────────────────
+const DRAG_THRESHOLD = 6;
+const root = ref<HTMLElement | null>(null);
+const drag = ref<{ characterId: string; startX: number; startY: number; x: number; y: number; active: boolean } | null>(
+    null
+);
+// A drag ends with a click on the grid; swallow it so it doesn't open the wheel.
+let suppressClick = false;
+
+function localPoint(e: PointerEvent) {
+    const rect = root.value!.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+}
+
+function cellAt(x: number, y: number) {
+    const col = Math.floor(x / props.cellSize);
+    const row = Math.floor(y / props.cellSize);
+    const inside =
+        col >= 0 && row >= 0 && (col + 1) * props.cellSize <= props.containerWidth + 1 && y < props.containerHeight;
+    return inside ? { col, row } : null;
+}
+
+const dragCell = computed(() => (drag.value?.active ? cellAt(drag.value.x, drag.value.y) : null));
+
+function onTokenDown(e: PointerEvent, characterId: string) {
+    if (!props.interactive || e.button !== 0) return;
+    const { x, y } = localPoint(e);
+    drag.value = { characterId, startX: x, startY: y, x, y, active: false };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+}
+
+function onTokenMove(e: PointerEvent) {
+    if (!drag.value) return;
+    const { x, y } = localPoint(e);
+    const moved = Math.hypot(x - drag.value.startX, y - drag.value.startY) > DRAG_THRESHOLD;
+    drag.value = { ...drag.value, x, y, active: drag.value.active || moved };
+}
+
+function onTokenUp(e: PointerEvent) {
+    const d = drag.value;
+    drag.value = null;
+    if (!d?.active) return;
+    suppressClick = true;
+    setTimeout(() => (suppressClick = false), 0);
+    const { x, y } = localPoint(e);
+    const cell = cellAt(x, y);
+    const origin = props.tokens.find((t) => t.characterId === d.characterId);
+    if (cell && origin && (cell.col !== origin.col || cell.row !== origin.row)) {
+        emit('move', d.characterId, cell.col, cell.row);
+    }
+}
+
 // A character leaving the scene or the grid being hidden should never leave a stale wheel.
 watch(
     () => props.interactive,
@@ -92,6 +145,7 @@ watch(
 
 <template>
     <div
+        ref="root"
         class="absolute inset-0 z-20"
         :class="interactive ? 'cursor-pointer' : 'pointer-events-none'"
         @click="onGridClick"
@@ -99,18 +153,27 @@ watch(
         <div
             v-for="{ token, character } in placed"
             :key="character.id"
-            class="pointer-events-none absolute flex items-center justify-center"
+            class="absolute flex touch-none items-center justify-center"
+            :class="[
+                interactive ? 'cursor-grab' : 'pointer-events-none',
+                drag?.active && drag.characterId === character.id ? 'opacity-30' : '',
+            ]"
             :style="{
                 left: `${token.col * cellSize}px`,
                 top: `${token.row * cellSize}px`,
                 width: `${cellSize}px`,
                 height: `${cellSize}px`,
             }"
+            @pointerdown="onTokenDown($event, character.id)"
+            @pointermove="onTokenMove"
+            @pointerup="onTokenUp"
+            @pointercancel="drag = null"
         >
             <img
                 v-if="character.avatarUrl"
                 :src="character.avatarUrl"
                 :alt="character.name"
+                draggable="false"
                 class="rounded-full object-cover shadow-lg ring-2 ring-white"
                 :style="{ width: `${cellSize * 0.84}px`, height: `${cellSize * 0.84}px` }"
             >
@@ -122,6 +185,44 @@ watch(
                 {{ character.name.charAt(0).toUpperCase() }}
             </div>
         </div>
+
+        <!-- Drag preview: destination highlight + avatar following the pointer -->
+        <template v-if="drag?.active">
+            <div
+                v-if="dragCell"
+                class="pointer-events-none absolute rounded-md bg-amber-400/25 ring-2 ring-amber-400"
+                :style="{
+                    left: `${dragCell.col * cellSize}px`,
+                    top: `${dragCell.row * cellSize}px`,
+                    width: `${cellSize}px`,
+                    height: `${cellSize}px`,
+                }"
+            />
+            <img
+                v-if="characterById.get(drag.characterId)?.avatarUrl"
+                :src="characterById.get(drag.characterId)!.avatarUrl!"
+                alt=""
+                class="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full object-cover shadow-2xl ring-2 ring-amber-400"
+                :style="{
+                    left: `${drag.x}px`,
+                    top: `${drag.y}px`,
+                    width: `${cellSize * 0.84}px`,
+                    height: `${cellSize * 0.84}px`,
+                }"
+            >
+            <div
+                v-else
+                class="pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-gray-700 font-bold text-white shadow-2xl ring-2 ring-amber-400"
+                :style="{
+                    left: `${drag.x}px`,
+                    top: `${drag.y}px`,
+                    width: `${cellSize * 0.84}px`,
+                    height: `${cellSize * 0.84}px`,
+                }"
+            >
+                {{ characterById.get(drag.characterId)?.name.charAt(0).toUpperCase() }}
+            </div>
+        </template>
 
         <!-- Selection wheel -->
         <Transition name="wheel">
