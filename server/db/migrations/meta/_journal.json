@@ -260,6 +260,13 @@
       "when": 1796308637433,
       "tag": "0036_blushing_george_stacy",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796596626399,
+      "tag": "0037_dry_thanos",
+      "breakpoints": true
     }
   ]
 }

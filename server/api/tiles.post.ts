@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { tiles, useDb } from '../db';
 
@@ -20,6 +21,7 @@ export default defineEventHandler(async (event) => {
     });
     if (!fileField?.data?.length) throw createError({ statusCode: 400, message: 'Image is required' });
 
+    const extras = extraFiles(formData);
     const storagePath = `${systemId}/${adventureId}/tiles/${Date.now()}-${storageFileName(fileField.filename, 'tile')}`;
 
     const files = storageTransaction();
@@ -28,12 +30,14 @@ export default defineEventHandler(async (event) => {
         await files.upload(storagePath, fileField.data, fileField.type);
         [tile] = await useDb().insert(tiles).values({ adventureId, name, section, storagePath }).returning();
         if (!tile) throw createError({ statusCode: 500, message: 'Failed to create tile' });
+        await syncTileImages(files, tile, systemId, extras, new Set());
     } catch (e) {
         await files.rollback();
+        if (tile) await useDb().delete(tiles).where(eq(tiles.id, tile.id));
         throw e;
     }
 
     broadcastContentUpdated(tile.adventureId, 'tiles');
 
-    return { tile: toTileWithUrl(tile) };
+    return { tile: toTileWithUrl(tile, await tileImagesFor([tile.id])) };
 });

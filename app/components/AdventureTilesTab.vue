@@ -84,7 +84,7 @@ onMounted(fetchTiles);
                             icon="i-heroicons-magnifying-glass-minus"
                             title="Smaller (more per row)"
                             :disabled="columns >= MAX_COLUMNS"
-                            @click="columns++"
+                            @click="void (columns++)"
                         />
                         <UButton
                             size="xs"
@@ -93,7 +93,7 @@ onMounted(fetchTiles);
                             icon="i-heroicons-arrow-path"
                             title="Reset size"
                             :disabled="columns === DEFAULT_COLUMNS"
-                            @click="columns = DEFAULT_COLUMNS"
+                            @click="void (columns = DEFAULT_COLUMNS)"
                         />
                         <UButton
                             size="xs"
@@ -102,7 +102,7 @@ onMounted(fetchTiles);
                             icon="i-heroicons-magnifying-glass-plus"
                             title="Larger (fewer per row)"
                             :disabled="columns <= MIN_COLUMNS"
-                            @click="columns--"
+                            @click="void (columns--)"
                         />
                     </div>
                     <UButton

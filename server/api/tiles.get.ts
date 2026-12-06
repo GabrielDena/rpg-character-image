@@ -13,5 +13,6 @@ export default defineEventHandler(async (event) => {
         .where(eq(tiles.adventureId, adventureId))
         .orderBy(asc(tiles.section), asc(tiles.name));
 
-    return { tiles: rows.map(toTileWithUrl) };
+    const extras = await tileImagesFor(rows.map((r) => r.id));
+    return { tiles: rows.map((r) => toTileWithUrl(r, extras.filter((e) => e.tileId === r.id))) };
 });

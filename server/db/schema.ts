@@ -266,6 +266,24 @@ export const tiles = pgTable('tiles', {
 export type Tile = typeof tiles.$inferSelect;
 export type NewTile = typeof tiles.$inferInsert;
 
+/**
+ * Extra images of a big tile (a monster spanning several cells). `tiles.storagePath` is the image at
+ * column 0, row 0; every other cell of the footprint is a row here.
+ */
+export const tileImages = pgTable('tile_images', {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tileId: uuid('tile_id')
+        .notNull()
+        .references(() => tiles.id, { onDelete: 'cascade' }),
+    col: integer('col').notNull(),
+    row: integer('row').notNull(),
+    storagePath: text('storage_path').notNull(),
+}, (t) => [
+        unique('tile_images_tile_cell_unique').on(t.tileId, t.col, t.row),
+]);
+
+export type TileImage = typeof tileImages.$inferSelect;
+
 /** A join room the DM opens so players can pick a character on their phones. Closed rooms keep their row. */
 export const rooms = pgTable('rooms', {
     id: uuid('id').defaultRandom().primaryKey(),

@@ -1,4 +1,4 @@
-import type { backgrounds, items, tiles } from '../db/schema';
+import type { backgrounds, items, tileImages, tiles } from '../db/schema';
 
 export function toBackgroundWithUrls(bg: typeof backgrounds.$inferSelect) {
     return {
@@ -15,6 +15,11 @@ export function toItemWithUrl(item: typeof items.$inferSelect) {
     };
 }
 
-export function toTileWithUrl(tile: typeof tiles.$inferSelect) {
-    return { ...tile, url: getPublicUrl(tile.storagePath) };
+/** `extras` are the tile's other cells (see `tileImages`); the main image is cell 0,0. */
+export function toTileWithUrl(tile: typeof tiles.$inferSelect, extras: (typeof tileImages.$inferSelect)[] = []) {
+    return {
+        ...tile,
+        url: getPublicUrl(tile.storagePath),
+        images: extras.map((i) => ({ col: i.col, row: i.row, url: getPublicUrl(i.storagePath) })),
+    };
 }

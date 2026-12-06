@@ -21,8 +21,18 @@ const toast = useToast();
 
 const formName = ref('');
 const formSection = ref('');
-const selectedFile = ref<File | null>(null);
-const previewUrl = ref<string | null>(null);
+/** One cell of the tile's footprint. `file` is set when the image is new or replaced. */
+interface Cell {
+    col: number;
+    row: number;
+    url: string;
+    file?: File;
+}
+/** Matches the server's limit. */
+const MAX_SPAN = 10;
+
+const cells = ref<Cell[]>([]);
+const pendingCell = ref<{ col: number; row: number } | null>(null);
 const fileInputRef = ref<HTMLInputElement>();
 const saving = ref(false);
 const saveError = ref<string | null>(null);
@@ -30,10 +40,34 @@ const showDeleteConfirm = ref(false);
 const deleting = ref(false);
 
 /** A new tile needs an image; an existing one keeps its own unless replaced. */
-const canSave = computed(() => !!formName.value.trim() && (isEditing.value || !!selectedFile.value));
+const originCell = computed(() => cells.value.find((c) => c.col === 0 && c.row === 0));
+const canSave = computed(() => !!formName.value.trim() && !!originCell.value);
 
-function revokePreview() {
-    if (previewUrl.value?.startsWith('blob:')) URL.revokeObjectURL(previewUrl.value);
+const cellAt = (col: number, row: number) => cells.value.find((c) => c.col === col && c.row === row);
+
+/** The cells shown: the footprint plus one spare column and row, capped at MAX_SPAN. */
+const gridSize = computed(() => ({
+    cols: Math.min(MAX_SPAN, Math.max(0, ...cells.value.map((c) => c.col)) + 2),
+    rows: Math.min(MAX_SPAN, Math.max(0, ...cells.value.map((c) => c.row)) + 2),
+}));
+const gridPositions = computed(() => {
+    const out: { col: number; row: number; cell?: Cell; canAdd: boolean }[] = [];
+    for (let row = 0; row < gridSize.value.rows; row++) {
+        for (let col = 0; col < gridSize.value.cols; col++) {
+            const cell = cellAt(col, row);
+            // A "+" sits where an image could continue: right of, or below, an existing one.
+            const canAdd = !cell && (!!cellAt(col - 1, row) || !!cellAt(col, row - 1));
+            out.push({ col, row, cell, canAdd });
+        }
+    }
+    return out;
+});
+
+function revokeBlob(url: string) {
+    if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+}
+function revokePreviews() {
+    cells.value.forEach((c) => revokeBlob(c.url));
 }
 
 watch(
@@ -41,24 +75,38 @@ watch(
     (val) => {
         if (!val) return;
         saveError.value = null;
-        selectedFile.value = null;
-        revokePreview();
+        revokePreviews();
         formName.value = props.tile?.name ?? '';
         formSection.value = props.tile?.section ?? '';
-        previewUrl.value = props.tile?.url ?? null;
+        cells.value = props.tile
+            ? [{ col: 0, row: 0, url: props.tile.url }, ...props.tile.images.map((i) => ({ ...i }))]
+            : [];
     }
 );
 
-onBeforeUnmount(revokePreview);
+onBeforeUnmount(revokePreviews);
+
+function pickImage(col: number, row: number) {
+    pendingCell.value = { col, row };
+    fileInputRef.value?.click();
+}
 
 function handleFileSelect(e: Event) {
     const input = e.target as HTMLInputElement;
     const file = input.files?.[0];
-    if (!file) return;
-    revokePreview();
-    selectedFile.value = file;
-    previewUrl.value = URL.createObjectURL(file);
+    const target = pendingCell.value;
     input.value = '';
+    pendingCell.value = null;
+    if (!file || !target) return;
+    const existing = cellAt(target.col, target.row);
+    if (existing) revokeBlob(existing.url);
+    const next: Cell = { ...target, url: URL.createObjectURL(file), file };
+    cells.value = [...cells.value.filter((c) => c !== existing), next];
+}
+
+function removeCell(cell: Cell) {
+    revokeBlob(cell.url);
+    cells.value = cells.value.filter((c) => c !== cell);
 }
 
 async function save() {
@@ -71,7 +119,17 @@ async function save() {
         const fd = new FormData();
         fd.append('name', formName.value.trim());
         fd.append('section', formSection.value.trim());
-        if (selectedFile.value) fd.append('file', selectedFile.value);
+        const keep: string[] = [];
+        for (const c of cells.value) {
+            if (c.col === 0 && c.row === 0) {
+                if (c.file) fd.append('file', c.file);
+            } else if (c.file) {
+                fd.append(`extra-${c.col}-${c.row}`, c.file);
+            } else {
+                keep.push(`${c.col},${c.row}`);
+            }
+        }
+        if (isEditing.value) fd.append('keep', JSON.stringify(keep));
 
         if (isEditing.value) {
             await $fetch(`/api/tiles/${props.tile!.id}`, { method: 'PATCH', body: fd });
@@ -130,38 +188,74 @@ async function confirmDelete() {
                     label="Image"
                     required
                 >
-                    <div class="flex items-start gap-4">
-                        <div
-                            class="relative h-32 w-32 shrink-0 cursor-pointer overflow-hidden rounded-xl border-2 border-dashed border-gray-700 bg-gray-950 transition-colors hover:border-violet-500"
-                            @click="fileInputRef?.click()"
-                        >
-                            <img
-                                v-if="previewUrl"
-                                :src="previewUrl"
-                                alt="Tile image"
-                                class="size-full object-contain"
-                            >
+                    <div class="space-y-2">
+                        <div class="max-w-full overflow-auto rounded-xl bg-gray-950/50 p-2">
                             <div
-                                v-else
-                                class="flex size-full items-center justify-center"
+                                class="grid w-max gap-1"
+                                :style="{
+                                    gridTemplateColumns: `repeat(${gridSize.cols}, 5rem)`,
+                                    gridAutoRows: '5rem',
+                                }"
                             >
-                                <UIcon
-                                    name="i-heroicons-photo"
-                                    class="size-8 text-gray-600"
-                                />
+                                <template
+                                    v-for="pos in gridPositions"
+                                    :key="`${pos.col}-${pos.row}`"
+                                >
+                                    <div
+                                        v-if="pos.cell"
+                                        class="group relative cursor-pointer overflow-hidden rounded-lg border border-gray-700 bg-gray-950 transition-colors hover:border-violet-500"
+                                        title="Replace image"
+                                        @click="pickImage(pos.col, pos.row)"
+                                    >
+                                        <img
+                                            :src="pos.cell.url"
+                                            alt="Tile image"
+                                            class="size-full object-contain"
+                                        >
+                                        <button
+                                            v-if="pos.col || pos.row"
+                                            type="button"
+                                            title="Remove image"
+                                            class="absolute top-0.5 right-0.5 hidden rounded bg-black/70 p-0.5 text-gray-200 group-hover:block hover:text-red-400"
+                                            @click.stop="removeCell(pos.cell)"
+                                        >
+                                            <UIcon
+                                                name="i-heroicons-x-mark"
+                                                class="block size-4"
+                                            />
+                                        </button>
+                                    </div>
+                                    <button
+                                        v-else-if="pos.canAdd"
+                                        type="button"
+                                        title="Add image"
+                                        class="flex items-center justify-center rounded-lg border-2 border-dashed border-gray-700 text-gray-500 transition-colors hover:border-violet-500 hover:text-violet-400"
+                                        @click="pickImage(pos.col, pos.row)"
+                                    >
+                                        <UIcon
+                                            name="i-heroicons-plus"
+                                            class="size-6"
+                                        />
+                                    </button>
+                                    <button
+                                        v-else-if="!pos.col && !pos.row"
+                                        type="button"
+                                        title="Upload image"
+                                        class="flex items-center justify-center rounded-lg border-2 border-dashed border-gray-700 bg-gray-950 text-gray-600 transition-colors hover:border-violet-500"
+                                        @click="pickImage(0, 0)"
+                                    >
+                                        <UIcon
+                                            name="i-heroicons-photo"
+                                            class="size-8"
+                                        />
+                                    </button>
+                                    <div v-else />
+                                </template>
                             </div>
                         </div>
-                        <div class="space-y-2 pt-1">
-                            <UButton
-                                size="sm"
-                                color="neutral"
-                                variant="outline"
-                                leading-icon="i-heroicons-arrow-up-tray"
-                                @click="fileInputRef?.click()"
-                            >
-                                {{ previewUrl ? 'Replace' : 'Upload image' }}
-                            </UButton>
-                        </div>
+                        <p class="text-xs text-gray-500">
+                            Use + to add more images for a tile that spans several cells.
+                        </p>
                         <input
                             ref="fileInputRef"
                             type="file"

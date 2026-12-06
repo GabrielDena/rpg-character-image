@@ -17,7 +17,8 @@ export type TrackingCard = schema.TrackingCard;
 /** API responses add a public URL to image rows. */
 export type CharacterImage = schema.CharacterImage & { url?: string | null };
 export type Item = schema.Item & { url?: string | null };
-export type Tile = schema.Tile & { url: string };
+/** `images` are the cells other than 0,0 of a tile that spans several cells. */
+export type Tile = schema.Tile & { url: string; images: { col: number; row: number; url: string }[] };
 /** One line of a character's inventory, with the item and its category name. */
 export type InventoryEntry = schema.CharacterItem & { item: Item; categoryName: string | null };
 /** The groups list carries the ids of the (non-deleted) members. */

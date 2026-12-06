@@ -7,7 +7,7 @@ const fieldsSchema = z.object({
     section: z.string().max(20, 'Section must be at most 20 characters').nullable(),
 });
 
-/** Renames a tile, changes its section, and/or replaces its image (the image can't be removed). */
+/** Renames a tile, changes its section, replaces its main image (it can't be removed), and adds/replaces/removes its extra cells. */
 export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, 'id');
     if (!id) throw createError({ statusCode: 400, message: 'id is required' });
@@ -15,6 +15,8 @@ export default defineEventHandler(async (event) => {
     const formData = await readFormDataOrThrow(event);
 
     const fileField = findField(formData, 'file');
+    const extras = extraFiles(formData);
+    const keep = keptCells(formData);
     const { name, section } = parseOrThrow(fieldsSchema, {
         name: fieldText(formData, 'name')?.trim(),
         section: fieldText(formData, 'section')?.trim() || null,
@@ -40,6 +42,7 @@ export default defineEventHandler(async (event) => {
         }
         [tile] = await db.update(tiles).set({ name, section, storagePath }).where(eq(tiles.id, id)).returning();
         if (!tile) throw createError({ statusCode: 404, message: 'Tile not found' });
+        await syncTileImages(files, tile, current.systemId, extras, keep);
     } catch (e) {
         await files.rollback();
         throw e;
@@ -49,5 +52,5 @@ export default defineEventHandler(async (event) => {
 
     broadcastContentUpdated(tile.adventureId, 'tiles');
 
-    return { tile: toTileWithUrl(tile) };
+    return { tile: toTileWithUrl(tile, await tileImagesFor([tile.id])) };
 });
