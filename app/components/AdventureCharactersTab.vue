@@ -11,6 +11,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     'group-added': [group: CharacterGroup];
+    'group-updated': [group: CharacterGroup];
+    'group-deleted': [id: string];
     'characters-changed': [];
 }>();
 
@@ -19,6 +21,7 @@ const toast = useToast();
 const list = ref<CharacterWithUrl[]>([]);
 const loading = ref(false);
 const showModal = ref(false);
+const showGroupsModal = ref(false);
 const editingCharacter = ref<CharacterWithUrl | null>(null);
 const search = ref('');
 const sort = ref<'name-asc' | 'name-desc' | 'pc' | 'npc'>('name-asc');
@@ -85,13 +88,23 @@ onMounted(fetchCharacters);
                 <p class="text-xs text-gray-500">
                     {{ filtered.length }} character{{ filtered.length !== 1 ? 's' : '' }}
                 </p>
-                <UButton
-                    size="sm"
-                    leading-icon="i-heroicons-plus"
-                    @click="openCreateModal"
-                >
-                    New Character
-                </UButton>
+                <div class="flex items-center gap-2">
+                    <UButton
+                        size="sm"
+                        color="neutral"
+                        variant="ghost"
+                        icon="i-heroicons-tag"
+                        title="Manage groups"
+                        @click="void (showGroupsModal = true)"
+                    />
+                    <UButton
+                        size="sm"
+                        leading-icon="i-heroicons-plus"
+                        @click="openCreateModal"
+                    >
+                        New Character
+                    </UButton>
+                </div>
             </div>
             <div class="flex gap-2">
                 <UInput
@@ -207,6 +220,15 @@ onMounted(fetchCharacters);
                 </button>
             </li>
         </ul>
+
+        <GroupsModal
+            v-model:open="showGroupsModal"
+            :adventure-id="adventureId"
+            :groups="groups"
+            @group-added="emit('group-added', $event)"
+            @group-updated="emit('group-updated', $event)"
+            @group-deleted="emit('group-deleted', $event)"
+        />
 
         <CharacterCreateModal
             v-model:open="showModal"

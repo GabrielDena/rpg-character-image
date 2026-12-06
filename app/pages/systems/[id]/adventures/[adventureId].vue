@@ -8,17 +8,14 @@ const adventureId = String(route.params.adventureId);
 const adventure = ref<Adventure | null>(null);
 const loading = ref(false);
 const fetchError = ref<string | null>(null);
-const activeTab = ref<'characters' | 'groups' | 'locations' | 'backgrounds' | 'items' | 'tiles'>('characters');
+const activeTab = ref<'characters' | 'backgrounds' | 'items' | 'tiles'>('characters');
 
 const locations = ref<Location[]>([]);
-const locationsLoading = ref(false);
 
 const groups = ref<CharacterGroup[]>([]);
 
 const tabs = [
     { key: 'characters' as const, label: 'Characters', icon: 'i-heroicons-user-group' },
-    { key: 'groups' as const, label: 'Groups', icon: 'i-heroicons-tag' },
-    { key: 'locations' as const, label: 'Locations', icon: 'i-heroicons-map-pin' },
     { key: 'backgrounds' as const, label: 'Backgrounds', icon: 'i-heroicons-photo' },
     { key: 'items' as const, label: 'Items', icon: 'i-heroicons-archive-box' },
     { key: 'tiles' as const, label: 'Tiles', icon: 'i-heroicons-squares-2x2' },
@@ -38,14 +35,13 @@ async function fetchAdventure() {
 }
 
 async function fetchLocations() {
-    locationsLoading.value = true;
     try {
         const { locations: rows } = await $fetch<{ locations: Location[] }>('/api/locations', {
             query: { adventureId },
         });
         locations.value = rows;
-    } finally {
-        locationsLoading.value = false;
+    } catch {
+        // non-fatal
     }
 }
 
@@ -161,31 +157,18 @@ onMounted(() => {
                     :playbook-label="adventure?.playbookLabel ?? null"
                     :groups="groups"
                     @group-added="onGroupAdded"
-                    @characters-changed="fetchGroups"
-                />
-                <AdventureGroupsTab
-                    v-show="activeTab === 'groups'"
-                    :adventure-id="adventureId"
-                    :groups="groups"
-                    @group-added="onGroupAdded"
                     @group-updated="onGroupUpdated"
                     @group-deleted="onGroupDeleted"
-                />
-                <AdventureLocationsTab
-                    v-show="activeTab === 'locations'"
-                    :adventure-id="adventureId"
-                    :system-id="systemId"
-                    :locations="locations"
-                    :loading="locationsLoading"
-                    @location-added="onLocationAdded"
-                    @location-updated="onLocationUpdated"
-                    @location-deleted="onLocationDeleted"
+                    @characters-changed="fetchGroups"
                 />
                 <AdventureBackgroundsTab
                     v-show="activeTab === 'backgrounds'"
                     :adventure-id="adventureId"
                     :system-id="systemId"
                     :locations="locations"
+                    @location-added="onLocationAdded"
+                    @location-updated="onLocationUpdated"
+                    @location-deleted="onLocationDeleted"
                 />
                 <AdventureItemsTab
                     v-show="activeTab === 'items'"

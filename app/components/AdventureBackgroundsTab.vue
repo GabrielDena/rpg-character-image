@@ -8,7 +8,14 @@ const props = defineProps<{
     locations: Location[];
 }>();
 
+const emit = defineEmits<{
+    'location-added': [location: Location];
+    'location-updated': [location: Location];
+    'location-deleted': [id: string];
+}>();
+
 const list = ref<BackgroundWithUrl[]>([]);
+const showLocationsModal = ref(false);
 const loading = ref(false);
 const showModal = ref(false);
 const editingBackground = ref<BackgroundWithUrl | null>(null);
@@ -119,34 +126,44 @@ onMounted(fetchBackgrounds);
 <template>
     <div>
         <div class="sticky top-0 z-10 space-y-2 bg-gray-900 p-4 pb-2">
-            <div class="flex gap-2">
-                <UInput
-                    v-model="search"
-                    placeholder="Search backgrounds…"
-                    leading-icon="i-heroicons-magnifying-glass"
-                    size="sm"
-                    class="flex-1"
-                />
-                <UButton
-                    size="sm"
-                    leading-icon="i-heroicons-plus"
-                    @click="openCreate"
-                >
-                    Add
-                </UButton>
-                <UButton
-                    v-if="groups.length > 0"
-                    size="sm"
-                    variant="ghost"
-                    color="neutral"
-                    :icon="allCollapsed ? 'i-heroicons-arrows-pointing-out' : 'i-heroicons-arrows-pointing-in'"
-                    :title="allCollapsed ? 'Expand all' : 'Collapse all'"
-                    @click="toggleAll"
-                />
+            <div class="flex items-center justify-between">
+                <p class="text-xs text-gray-500">
+                    {{ filteredList.length }} background{{ filteredList.length !== 1 ? 's' : '' }}
+                </p>
+                <div class="flex items-center gap-2">
+                    <UButton
+                        v-if="groups.length > 0"
+                        size="sm"
+                        variant="ghost"
+                        color="neutral"
+                        :icon="allCollapsed ? 'i-heroicons-arrows-pointing-out' : 'i-heroicons-arrows-pointing-in'"
+                        :title="allCollapsed ? 'Expand all' : 'Collapse all'"
+                        @click="toggleAll"
+                    />
+                    <UButton
+                        size="sm"
+                        color="neutral"
+                        variant="ghost"
+                        icon="i-heroicons-map-pin"
+                        title="Manage locations"
+                        @click="void (showLocationsModal = true)"
+                    />
+                    <UButton
+                        size="sm"
+                        leading-icon="i-heroicons-plus"
+                        @click="openCreate"
+                    >
+                        New Background
+                    </UButton>
+                </div>
             </div>
-            <p class="text-xs text-gray-500">
-                {{ filteredList.length }} background{{ filteredList.length !== 1 ? 's' : '' }}
-            </p>
+            <UInput
+                v-model="search"
+                placeholder="Search backgrounds…"
+                leading-icon="i-heroicons-magnifying-glass"
+                size="sm"
+                :ui="{ root: 'w-full' }"
+            />
         </div>
 
         <div
@@ -172,6 +189,12 @@ onMounted(fetchBackgrounds);
                 <p class="text-sm font-medium text-gray-400">No backgrounds yet</p>
                 <p class="mt-1 text-xs text-gray-600">Add images to use as backgrounds</p>
             </div>
+            <UButton
+                leading-icon="i-heroicons-plus"
+                @click="openCreate"
+            >
+                New Background
+            </UButton>
         </div>
 
         <p
@@ -240,6 +263,15 @@ onMounted(fetchBackgrounds);
                 </ul>
             </div>
         </div>
+
+        <LocationsModal
+            v-model:open="showLocationsModal"
+            :adventure-id="adventureId"
+            :locations="locations"
+            @location-added="emit('location-added', $event)"
+            @location-updated="emit('location-updated', $event)"
+            @location-deleted="emit('location-deleted', $event)"
+        />
 
         <BackgroundCreateEditModal
             v-model:open="showModal"
