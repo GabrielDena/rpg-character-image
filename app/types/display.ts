@@ -35,6 +35,8 @@ export interface DisplayTile {
     name: string;
     section: string | null;
     url: string;
+    /** Further cells of a big tile, offset from the main image (which sits on the token's own cell). */
+    images: { col: number; row: number; url: string }[];
 }
 
 /** Shape of the `/api/display-state` response, shared by the session and display pages. */

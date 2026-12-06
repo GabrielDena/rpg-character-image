@@ -4,6 +4,7 @@ type FitMode = 'cover' | 'contain';
 type TableShape = 'round' | 'square' | 'rectangle';
 
 export const GRID_SIZES = [
+    { label: 'Extra large', columns: 8 },
     { label: 'Large', columns: 12 },
     { label: 'Medium', columns: 20 },
     { label: 'Small', columns: 32 },
@@ -59,7 +60,7 @@ export function useSessionDisplay() {
 
     const toggleShowGrid = () => patchDisplayField('showGrid', showGrid, savingShowGrid, !showGrid.value);
 
-    /** Cycles Large → Medium → Small → Large. More columns = smaller cells. */
+    /** Cycles Extra large → Large → Medium → Small → Extra large. More columns = smaller cells. */
     function cycleGridSize() {
         const current = GRID_SIZES.findIndex((s) => s.columns === gridColumns.value);
         const next = GRID_SIZES[(current + 1) % GRID_SIZES.length]!;

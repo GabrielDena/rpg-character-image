@@ -121,7 +121,15 @@ async function resolveTiles(db: Db, adventureId: string) {
         .from(tilesTable)
         .where(eq(tilesTable.adventureId, adventureId))
         .orderBy(tilesTable.section, tilesTable.name);
-    return rows.map(({ storagePath, ...tile }) => ({ ...tile, url: getPublicUrl(storagePath) }));
+    const extras = await tileImagesFor(rows.map((r) => r.id));
+    return rows.map(({ storagePath, ...tile }) => ({
+        ...tile,
+        url: getPublicUrl(storagePath),
+        // The tile's other cells, relative to its main image (the cell it is placed on).
+        images: extras
+            .filter((e) => e.tileId === tile.id)
+            .map((e) => ({ col: e.col, row: e.row, url: getPublicUrl(e.storagePath) })),
+    }));
 }
 
 async function resolveSelectedBackground(db: Db, adventureId: string, backgroundId: string | null) {

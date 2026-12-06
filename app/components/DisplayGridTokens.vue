@@ -10,6 +10,8 @@ interface TokenEntity {
     refId: string;
     name: string;
     imageUrl: string | null;
+    /** Tiles only: further cells, offset from the cell the tile is placed on. */
+    extraCells?: { col: number; row: number; url: string }[];
 }
 
 const isTile = (t: Pick<GridToken, 'kind'>) => t.kind === 'tile';
@@ -38,8 +40,18 @@ const keyOf = (ref: TokenRef) => `${ref.kind}:${ref.refId}`;
 
 // ── Categories (first wheel level) ──
 const categories = computed(() => {
-    const toEntities = (kind: GridTokenKind, list: { id: string; name: string; imageUrl: string | null }[]) =>
-        list.map<TokenEntity>((e) => ({ key: `${kind}:${e.id}`, kind, refId: e.id, name: e.name, imageUrl: e.imageUrl }));
+    const toEntities = (
+        kind: GridTokenKind,
+        list: { id: string; name: string; imageUrl: string | null; extraCells?: TokenEntity['extraCells'] }[]
+    ) =>
+        list.map<TokenEntity>((e) => ({
+            key: `${kind}:${e.id}`,
+            kind,
+            refId: e.id,
+            name: e.name,
+            imageUrl: e.imageUrl,
+            extraCells: e.extraCells,
+        }));
     return [
         {
             kind: 'character' as const,
@@ -69,6 +81,7 @@ const categories = computed(() => {
                     id: t.id,
                     name: t.section ? `${t.section} · ${t.name}` : t.name,
                     imageUrl: t.url,
+                    extraCells: t.images,
                 }))
             ),
         },
@@ -79,12 +92,27 @@ const entityByKey = computed(
     () => new Map(categories.value.flatMap((c) => c.entities).map((e) => [e.key, e] as const))
 );
 
+/** Every cell a token covers: its own, plus the other cells of a big tile. Each is an offset from the token. */
+function footprint(entity: TokenEntity) {
+    return [{ col: 0, row: 0, url: entity.imageUrl }, ...(entity.extraCells ?? [])];
+}
+
 const placed = computed(() =>
     props.tokens
         .map((token) => ({ token, entity: entityByKey.value.get(keyOf(token)) }))
         .filter((t): t is { token: GridToken; entity: TokenEntity } => !!t.entity)
-        // Hide tokens that no longer fit after a resize or a grid-size change (they come back when they fit).
-        .filter(({ token }) => cellAt((token.col + 0.5) * props.cellSize, (token.row + 0.5) * props.cellSize) !== null)
+        // One piece per cell of the footprint, so a big tile puts every image on its own cell.
+        .flatMap(({ token, entity }) =>
+            footprint(entity).map((cell) => ({
+                token,
+                entity,
+                cell,
+                col: token.col + cell.col,
+                row: token.row + cell.row,
+            }))
+        )
+        // Hide pieces that no longer fit after a resize or a grid-size change (they come back when they fit).
+        .filter(({ col, row }) => cellAt((col + 0.5) * props.cellSize, (row + 0.5) * props.cellSize) !== null)
         // Tiles first so characters and items render on top of them.
         .sort((a, b) => Number(isTile(b.token)) - Number(isTile(a.token)))
 );
@@ -97,9 +125,11 @@ const activeKind = ref<GridTokenKind | null>(null);
 /** What the centre "remove" button takes off the target cell: the character/item on top, else the tile under it. */
 const tokenAtTarget = computed(() => {
     if (!target.value) return undefined;
-    const here = props.tokens.filter(
-        (t) => t.col === target.value!.col && t.row === target.value!.row && entityByKey.value.has(keyOf(t))
-    );
+    const { col, row } = target.value;
+    const here = props.tokens.filter((t) => {
+        const entity = entityByKey.value.get(keyOf(t));
+        return !!entity && footprint(entity).some((c) => t.col + c.col === col && t.row + c.row === row);
+    });
     return here.find((t) => !isTile(t)) ?? here[0];
 });
 
@@ -162,9 +192,16 @@ function removeAtTarget() {
 // ── Drag to move ─────────────────────────────────────────────────────────────
 const DRAG_THRESHOLD = 6;
 const root = ref<HTMLElement | null>(null);
-const drag = ref<{ ref: TokenRef; startX: number; startY: number; x: number; y: number; active: boolean } | null>(
-    null
-);
+const drag = ref<{
+    ref: TokenRef;
+    startX: number;
+    startY: number;
+    x: number;
+    y: number;
+    active: boolean;
+    /** Which cell of a big tile was grabbed, relative to the tile's own cell. */
+    grab: { col: number; row: number };
+} | null>(null);
 // A drag ends with a click on the grid; swallow it so it doesn't open the wheel.
 let suppressClick = false;
 
@@ -182,12 +219,30 @@ function cellAt(x: number, y: number) {
 }
 
 const dragCell = computed(() => (drag.value?.active ? cellAt(drag.value.x, drag.value.y) : null));
+/** Cells the dragged token would cover if dropped now (the whole footprint of a big tile). */
+const dragCells = computed(() => {
+    const cell = dragCell.value;
+    const entity = dragEntity.value;
+    if (!cell || !entity || !drag.value) return [];
+    const { grab } = drag.value;
+    return footprint(entity)
+        .map((c) => ({ col: cell.col - grab.col + c.col, row: cell.row - grab.row + c.row }))
+        .filter((c) => c.col >= 0 && c.row >= 0);
+});
 const dragEntity = computed(() => (drag.value ? entityByKey.value.get(keyOf(drag.value.ref)) : undefined));
 
-function onTokenDown(e: PointerEvent, token: GridToken) {
+function onTokenDown(e: PointerEvent, token: GridToken, piece: { col: number; row: number }) {
     if (!props.interactive || e.button !== 0) return;
     const { x, y } = localPoint(e);
-    drag.value = { ref: { kind: token.kind, refId: token.refId }, startX: x, startY: y, x, y, active: false };
+    drag.value = {
+        ref: { kind: token.kind, refId: token.refId },
+        startX: x,
+        startY: y,
+        x,
+        y,
+        active: false,
+        grab: { col: piece.col - token.col, row: piece.row - token.row },
+    };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 }
 
@@ -205,10 +260,13 @@ function onTokenUp(e: PointerEvent) {
     suppressClick = true;
     setTimeout(() => (suppressClick = false), 0);
     const { x, y } = localPoint(e);
-    const cell = cellAt(x, y);
+    const dropped = cellAt(x, y);
     const origin = props.tokens.find((t) => keyOf(t) === keyOf(d.ref));
-    if (cell && origin && (cell.col !== origin.col || cell.row !== origin.row)) {
-        emit('move', d.ref, cell.col, cell.row);
+    // The grabbed cell lands where it was dropped, so the tile's own cell is shifted back by the grab offset.
+    const col = dropped ? dropped.col - d.grab.col : -1;
+    const row = dropped ? dropped.row - d.grab.row : -1;
+    if (dropped && origin && col >= 0 && row >= 0 && (col !== origin.col || row !== origin.row)) {
+        emit('move', d.ref, col, row);
     }
 }
 
@@ -232,8 +290,8 @@ watch(
         @click="onGridClick"
     >
         <div
-            v-for="{ token, entity } in placed"
-            :key="entity.key"
+            v-for="{ token, entity, cell, col, row } in placed"
+            :key="`${entity.key}@${cell.col},${cell.row}`"
             class="absolute flex touch-none items-center justify-center"
             :class="[
                 interactive ? 'cursor-grab' : 'pointer-events-none',
@@ -241,19 +299,19 @@ watch(
                 drag?.active && keyOf(drag.ref) === entity.key ? 'opacity-30' : '',
             ]"
             :style="{
-                left: `${token.col * cellSize}px`,
-                top: `${token.row * cellSize}px`,
+                left: `${col * cellSize}px`,
+                top: `${row * cellSize}px`,
                 width: `${cellSize}px`,
                 height: `${cellSize}px`,
             }"
-            @pointerdown="onTokenDown($event, token)"
+            @pointerdown="onTokenDown($event, token, { col, row })"
             @pointermove="onTokenMove"
             @pointerup="onTokenUp"
             @pointercancel="drag = null"
         >
             <img
                 v-if="isTile(token)"
-                :src="entity.imageUrl ?? undefined"
+                :src="cell.url ?? undefined"
                 :alt="entity.name"
                 draggable="false"
                 class="size-full object-cover"
@@ -278,11 +336,12 @@ watch(
         <!-- Drag preview: destination highlight + token following the pointer -->
         <template v-if="drag?.active && dragEntity">
             <div
-                v-if="dragCell"
+                v-for="c in dragCells"
+                :key="`${c.col},${c.row}`"
                 class="pointer-events-none absolute z-20 rounded-md bg-amber-400/25 ring-2 ring-amber-400"
                 :style="{
-                    left: `${dragCell.col * cellSize}px`,
-                    top: `${dragCell.row * cellSize}px`,
+                    left: `${c.col * cellSize}px`,
+                    top: `${c.row * cellSize}px`,
                     width: `${cellSize}px`,
                     height: `${cellSize}px`,
                 }"
