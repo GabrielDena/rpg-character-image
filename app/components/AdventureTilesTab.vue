@@ -11,6 +11,13 @@ const toast = useToast();
 const list = ref<Tile[]>([]);
 const loading = ref(false);
 const search = ref('');
+const MIN_COLUMNS = 2;
+const MAX_COLUMNS = 10;
+const DEFAULT_COLUMNS = 6;
+const columns = ref(DEFAULT_COLUMNS);
+const gridStyle = computed(() => ({
+    gridTemplateColumns: `repeat(${columns.value}, minmax(0, 1fr))`,
+}));
 const showModal = ref(false);
 const editingTile = ref<Tile | null>(null);
 
@@ -68,13 +75,44 @@ onMounted(fetchTiles);
                 <p class="text-xs text-gray-500">
                     {{ filtered.length }} tile{{ filtered.length !== 1 ? 's' : '' }}
                 </p>
-                <UButton
-                    size="sm"
-                    leading-icon="i-heroicons-plus"
-                    @click="openCreate"
-                >
-                    New Tile
-                </UButton>
+                <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-1">
+                        <UButton
+                            size="xs"
+                            color="neutral"
+                            variant="ghost"
+                            icon="i-heroicons-magnifying-glass-minus"
+                            title="Smaller (more per row)"
+                            :disabled="columns >= MAX_COLUMNS"
+                            @click="columns++"
+                        />
+                        <UButton
+                            size="xs"
+                            color="neutral"
+                            variant="ghost"
+                            icon="i-heroicons-arrow-path"
+                            title="Reset size"
+                            :disabled="columns === DEFAULT_COLUMNS"
+                            @click="columns = DEFAULT_COLUMNS"
+                        />
+                        <UButton
+                            size="xs"
+                            color="neutral"
+                            variant="ghost"
+                            icon="i-heroicons-magnifying-glass-plus"
+                            title="Larger (fewer per row)"
+                            :disabled="columns <= MIN_COLUMNS"
+                            @click="columns--"
+                        />
+                    </div>
+                    <UButton
+                        size="sm"
+                        leading-icon="i-heroicons-plus"
+                        @click="openCreate"
+                    >
+                        New Tile
+                    </UButton>
+                </div>
             </div>
             <UInput
                 v-model="search"
@@ -87,10 +125,11 @@ onMounted(fetchTiles);
 
         <div
             v-if="loading"
-            class="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3"
+            class="grid gap-2 p-4"
+            :style="gridStyle"
         >
             <USkeleton
-                v-for="n in 6"
+                v-for="n in 12"
                 :key="n"
                 class="aspect-square w-full rounded-xl"
             />
@@ -125,12 +164,13 @@ onMounted(fetchTiles);
 
         <div
             v-else
-            class="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3"
+            class="grid gap-2 p-4"
+            :style="gridStyle"
         >
             <button
                 v-for="tile in filtered"
                 :key="tile.id"
-                class="flex flex-col overflow-hidden rounded-xl bg-gray-800 text-left transition-colors hover:bg-gray-750 active:bg-gray-700"
+                class="flex flex-col overflow-hidden rounded-lg bg-gray-800 text-left transition-colors hover:bg-gray-750 active:bg-gray-700"
                 @click="openEdit(tile)"
             >
                 <div class="relative aspect-square w-full bg-gray-950">
@@ -141,12 +181,12 @@ onMounted(fetchTiles);
                     >
                     <span
                         v-if="tile.section"
-                        class="absolute top-2 left-2 rounded-md bg-black/75 px-1.5 py-0.5 font-mono text-xs font-semibold text-amber-300"
+                        class="absolute top-1 left-1 rounded bg-black/75 px-1 font-mono text-[10px] leading-4 font-semibold text-amber-300"
                     >
                         {{ tile.section }}
                     </span>
                 </div>
-                <p class="truncate p-3 text-sm font-medium text-gray-100">{{ tile.name }}</p>
+                <p class="truncate px-1.5 py-1 text-xs font-medium text-gray-100">{{ tile.name }}</p>
             </button>
         </div>
 

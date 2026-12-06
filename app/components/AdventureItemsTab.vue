@@ -13,6 +13,13 @@ const categories = ref<ItemCategory[]>([]);
 const loading = ref(false);
 const search = ref('');
 const selectedCategoryId = ref<string | null>(null);
+const MIN_COLUMNS = 2;
+const MAX_COLUMNS = 10;
+const DEFAULT_COLUMNS = 6;
+const columns = ref(DEFAULT_COLUMNS);
+const gridStyle = computed(() => ({
+    gridTemplateColumns: `repeat(${columns.value}, minmax(0, 1fr))`,
+}));
 const showModal = ref(false);
 const showCategoriesModal = ref(false);
 const editingItem = ref<Item | null>(null);
@@ -106,6 +113,35 @@ onMounted(() => {
                     {{ filtered.length }} item{{ filtered.length !== 1 ? 's' : '' }}
                 </p>
                 <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-1">
+                        <UButton
+                            size="xs"
+                            color="neutral"
+                            variant="ghost"
+                            icon="i-heroicons-magnifying-glass-minus"
+                            title="Smaller (more per row)"
+                            :disabled="columns >= MAX_COLUMNS"
+                            @click="columns++"
+                        />
+                        <UButton
+                            size="xs"
+                            color="neutral"
+                            variant="ghost"
+                            icon="i-heroicons-arrow-path"
+                            title="Reset size"
+                            :disabled="columns === DEFAULT_COLUMNS"
+                            @click="columns = DEFAULT_COLUMNS"
+                        />
+                        <UButton
+                            size="xs"
+                            color="neutral"
+                            variant="ghost"
+                            icon="i-heroicons-magnifying-glass-plus"
+                            title="Larger (fewer per row)"
+                            :disabled="columns <= MIN_COLUMNS"
+                            @click="columns--"
+                        />
+                    </div>
                     <UButton
                         size="sm"
                         color="neutral"
@@ -163,12 +199,13 @@ onMounted(() => {
 
         <div
             v-if="loading"
-            class="grid grid-cols-2 gap-3 p-4"
+            class="grid gap-2 p-4"
+            :style="gridStyle"
         >
             <USkeleton
-                v-for="n in 4"
+                v-for="n in 12"
                 :key="n"
-                class="h-48 w-full rounded-xl"
+                class="aspect-square w-full rounded-lg"
             />
         </div>
 
@@ -201,46 +238,37 @@ onMounted(() => {
 
         <div
             v-else
-            class="grid grid-cols-2 gap-3 p-4"
+            class="grid gap-2 p-4"
+            :style="gridStyle"
         >
             <button
                 v-for="item in filtered"
                 :key="item.id"
-                class="flex flex-col overflow-hidden rounded-xl bg-gray-800 text-left transition-colors hover:bg-gray-750 active:bg-gray-700"
+                class="relative aspect-square overflow-hidden rounded-lg bg-gray-800 text-left transition-opacity hover:opacity-80 active:opacity-70"
+                :title="item.name"
                 @click="openEdit(item)"
             >
-                <div class="relative h-36 w-full bg-gray-700">
-                    <img
-                        v-if="item.url"
-                        :src="item.url"
-                        :alt="item.name"
-                        class="size-full object-cover"
-                    >
-                    <div
-                        v-else
-                        class="flex size-full items-center justify-center"
-                    >
-                        <UIcon
-                            name="i-heroicons-archive-box"
-                            class="size-10 text-gray-600"
-                        />
-                    </div>
+                <img
+                    v-if="item.url"
+                    :src="item.url"
+                    :alt="item.name"
+                    class="size-full object-cover"
+                >
+                <div
+                    v-else
+                    class="flex size-full items-center justify-center"
+                >
+                    <UIcon
+                        name="i-heroicons-archive-box"
+                        class="size-1/3 text-gray-600"
+                    />
                 </div>
-                <div class="p-3">
-                    <p class="truncate text-sm font-medium text-gray-100">{{ item.name }}</p>
-                    <span
-                        v-if="item.categoryId"
-                        class="mt-1 inline-block rounded-full bg-gray-700 px-2 py-0.5 text-[10px] text-gray-400"
-                    >
-                        {{ categories.find((c) => c.id === item.categoryId)?.name }}
-                    </span>
-                    <p
-                        v-if="item.description"
-                        class="mt-1.5 line-clamp-2 text-xs text-gray-500"
-                    >
-                        {{ item.description }}
-                    </p>
-                </div>
+                <p
+                    v-if="columns <= 8"
+                    class="absolute inset-x-0 bottom-0 truncate bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-gray-100"
+                >
+                    {{ item.name }}
+                </p>
             </button>
         </div>
 
