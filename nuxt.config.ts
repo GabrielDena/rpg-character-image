@@ -30,6 +30,9 @@ export default defineNuxtConfig({
     },
     routeRules: {
         '/**': {
+            // The login lives in the browser (Supabase token / player token), so the server can't know who is
+            // asking. Render client-side only, otherwise the server HTML and the post-redirect client disagree.
+            ssr: false,
             headers: {
                 'X-Content-Type-Options': 'nosniff',
                 'X-Frame-Options': 'DENY',

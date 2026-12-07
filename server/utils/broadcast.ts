@@ -14,7 +14,12 @@ export function unregisterPeer(peer: Peer) {
 export function broadcast(payload: WSPayload) {
     const message = JSON.stringify(payload);
     for (const peer of activePeers) {
-        peer.send(message);
+        try {
+            peer.send(message);
+        } catch {
+            // A dead peer must not stop the others from receiving the update.
+            activePeers.delete(peer);
+        }
     }
 }
 

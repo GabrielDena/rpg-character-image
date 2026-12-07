@@ -43,6 +43,8 @@ export const useSyncSocket = () => {
     const { status, open } = useWebSocket('/ws/sync', {
         autoReconnect: true,
         immediate: false,
+        // Idle sockets get dropped silently by proxies; a ping keeps it open and detects dead ones to reconnect.
+        heartbeat: { message: 'ping', responseMessage: 'pong', interval: 25000, pongTimeout: 10000 },
         onConnected: () => {
             console.log('Connected to sync socket');
             // After a reconnect, refetch: messages sent while we were offline are gone.
